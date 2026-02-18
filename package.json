@@ -1,0 +1,20 @@
+{
+  "name": "proffy-backend",
+  "version": "1.0.0",
+  "description": "Backend server for Proffy Chrome Extension - Stripe & Firebase",
+  "main": "api/index.js",
+  "scripts": {
+    "dev": "node dev-server.js",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.3.1",
+    "express": "^4.18.0",
+    "firebase-admin": "^13.6.1",
+    "stripe": "^14.5.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
