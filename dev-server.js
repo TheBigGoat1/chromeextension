@@ -7,26 +7,26 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 // Handlers
-const index = require('./api/index');
-const checkout = require('./api/create-checkout-session');
-const portal = require('./api/create-portal-session');
-const verify = require('./api/verify-subscription');
-const paymentSuccess = require('./api/payment-success');
-const cancelSub = require('./api/cancel-subscription');
-const webhook = require('./api/webhooks/stripe');
-const register = require('./api/register');
-const syncLogin = require('./api/sync-login');
-const profiles = require('./api/profiles');
-const testConnection = require('./api/test-connection');
-const config = require('./api/config');
+const index = require('./handlers/index');
+const checkout = require('./handlers/create-checkout-session');
+const portal = require('./handlers/create-portal-session');
+const verify = require('./handlers/verify-subscription');
+const paymentSuccess = require('./handlers/payment-success');
+const cancelSub = require('./handlers/cancel-subscription');
+const webhook = require('./handlers/webhooks/stripe');
+const register = require('./handlers/register');
+const syncLogin = require('./handlers/sync-login');
+const profiles = require('./handlers/profiles');
+const testConnection = require('./handlers/test-connection');
+const config = require('./handlers/config');
 // Admin
-const adminStats    = require('./api/admin/stats');
-const adminUsers    = require('./api/admin/users');
-const adminSetAdmin = require('./api/admin/set-admin');
-const adminOverride = require('./api/admin/override-subscription');
-const adminDisable  = require('./api/admin/disable-user');
-const adminSystem   = require('./api/admin/system');
-const adminClearExp = require('./api/admin/clear-expired');
+const adminStats    = require('./handlers/admin/stats');
+const adminUsers    = require('./handlers/admin/users');
+const adminSetAdmin = require('./handlers/admin/set-admin');
+const adminOverride = require('./handlers/admin/override-subscription');
+const adminDisable  = require('./handlers/admin/disable-user');
+const adminSystem   = require('./handlers/admin/system');
+const adminClearExp = require('./handlers/admin/clear-expired');
 
 // Serve built web UI from public/
 app.use(express.static(path.join(__dirname, 'public')));

@@ -5,31 +5,42 @@
 
 const corsMiddleware = require('../lib/cors');
 
-// Import all handlers
-const config = require('./config');
-const createCheckoutSession = require('./create-checkout-session');
-const createPortalSession = require('./create-portal-session');
-const verifySubscription = require('./verify-subscription');
-const cancelSubscription = require('./cancel-subscription');
-const paymentSuccess = require('./payment-success');
-const profiles = require('./profiles');
-const register = require('./register');
-const syncLogin = require('./sync-login');
-const testConnection = require('./test-connection');
-const stripeWebhook = require('./webhooks/stripe');
+// Import all handlers (now in ../handlers/)
+const config = require('../handlers/config');
+const createCheckoutSession = require('../handlers/create-checkout-session');
+const createPortalSession = require('../handlers/create-portal-session');
+const verifySubscription = require('../handlers/verify-subscription');
+const cancelSubscription = require('../handlers/cancel-subscription');
+const paymentSuccess = require('../handlers/payment-success');
+const profiles = require('../handlers/profiles');
+const register = require('../handlers/register');
+const syncLogin = require('../handlers/sync-login');
+const testConnection = require('../handlers/test-connection');
+const stripeWebhook = require('../handlers/webhooks/stripe');
 
 // Admin handlers
-const clearExpired = require('./admin/clear-expired');
-const disableUser = require('./admin/disable-user');
-const overrideSubscription = require('./admin/override-subscription');
-const setAdmin = require('./admin/set-admin');
-const stats = require('./admin/stats');
-const system = require('./admin/system');
-const users = require('./admin/users');
+const clearExpired = require('../handlers/admin/clear-expired');
+const disableUser = require('../handlers/admin/disable-user');
+const overrideSubscription = require('../handlers/admin/override-subscription');
+const setAdmin = require('../handlers/admin/set-admin');
+const stats = require('../handlers/admin/stats');
+const system = require('../handlers/admin/system');
+const users = require('../handlers/admin/users');
 
 async function handler(req, res) {
-  // Extract path from URL
-  const path = req.url.replace('/api/', '').split('?')[0];
+  // Extract the original path from the URL
+  // Vercel rewrites may pass the original URL or /api/all
+  let url = req.url || '';
+  // If Vercel passed the original path as a query param, use x-vercel-forwarded-for
+  // Otherwise parse from the URL directly
+  let path = url.replace(/^\/api\//, '').split('?')[0];
+
+  // If the path is 'all' (rewrite destination), check for the original path
+  // Vercel passes the original URL in the request
+  if (path === 'all' || path === 'all/') {
+    // Default to the info endpoint
+    path = '';
+  }
 
   // Route to appropriate handler
   try {
