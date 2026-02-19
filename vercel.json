@@ -1,32 +1,14 @@
 {
   "version": 2,
   "builds": [
-    {
-      "src": "api/**/*.js",
-      "use": "@vercel/node"
-    },
-    {
-      "src": "public/**",
-      "use": "@vercel/static"
-    }
+    { "src": "api/**/*.js", "use": "@vercel/node" },
+    { "src": "public/**", "use": "@vercel/static" }
   ],
-  "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "/api/$1"
-    },
-    {
-      "src": "/",
-      "dest": "/public/login.html"
-    },
-    {
-      "src": "/(login|register|dashboard|admin)\\.html",
-      "dest": "/public/$1.html"
-    },
-    {
-      "src": "/(css|js)/(.*)",
-      "dest": "/public/$1/$2"
-    }
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/$1" },
+    { "source": "/", "destination": "/public/login.html" },
+    { "source": "/(login|register|dashboard|admin).html", "destination": "/public/$1.html" },
+    { "source": "/(css|js)/(.*)", "destination": "/public/$1/$2" }
   ],
   "headers": [
     {
