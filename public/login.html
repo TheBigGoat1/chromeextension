@@ -29,8 +29,8 @@
         <path d="M10 18h16M18 10v16" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
         <defs>
           <linearGradient id="lg" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#3b82f6"/>
-            <stop offset="1" stop-color="#6366f1"/>
+            <stop stop-color="#f0b90b"/>
+            <stop offset="1" stop-color="#d4a409"/>
           </linearGradient>
         </defs>
       </svg>
@@ -124,9 +124,17 @@
 <script>
 (async () => {
   const loader = document.getElementById('pageLoader');
-  
-  // Init Firebase app
-  await initFirebase();
+  const alertBox = document.getElementById('alertBox');
+
+  try {
+    // Init Firebase app
+    await initFirebase();
+  } catch (err) {
+    loader.classList.add('hidden');
+    alertBox.textContent = err.message || 'Failed to connect to backend. Is the server running?';
+    alertBox.style.display = 'flex';
+    return;
+  }
 
   // If already logged in, redirect
   firebase.auth().onAuthStateChanged(user => {
@@ -147,7 +155,6 @@
   // Login form
   const loginForm = document.getElementById('loginForm');
   const loginBtn = document.getElementById('loginBtn');
-  const alertBox = document.getElementById('alertBox');
 
   loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -163,7 +170,19 @@
         ? firebase.auth.Auth.Persistence.LOCAL
         : firebase.auth.Auth.Persistence.SESSION;
       await firebase.auth().setPersistence(persistence);
-      await firebase.auth().signInWithEmailAndPassword(email, password);
+      const result = await firebase.auth().signInWithEmailAndPassword(email, password);
+      
+      // Sync login with backend (creates Firestore user document if new)
+      try {
+        const idToken = await result.user.getIdToken();
+        await fetch('/api/sync-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` }
+        });
+      } catch (syncErr) {
+        console.warn('Sync login failed (local login succeeded):', syncErr.message);
+      }
+      
       // onAuthStateChanged will redirect
     } catch (err) {
       alertBox.textContent = firebaseAuthError(err.code);

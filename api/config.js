@@ -1,6 +1,6 @@
 /**
  * GET /api/config
- * Returns public Firebase config for the web dashboard
+ * Returns public Firebase config + Stripe publishable key for the web dashboard
  */
 function handler(req, res) {
   res.status(200).json({
@@ -9,7 +9,8 @@ function handler(req, res) {
     projectId:  process.env.FIREBASE_PROJECT_ID      || '',
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET || `${process.env.FIREBASE_PROJECT_ID}.appspot.com`,
     messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || '',
-    appId:      process.env.FIREBASE_WEB_APP_ID      || ''
+    appId:      process.env.FIREBASE_WEB_APP_ID      || '',
+    stripePublishableKey: process.env.STRIPE_PUBLISHABLE_KEY || ''
   });
 }
 

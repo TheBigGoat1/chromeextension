@@ -14,6 +14,11 @@ async function initFirebase() {
 
   // Fetch public config from backend
   const config = await getFirebaseConfig();
+
+  if (!config.apiKey) {
+    throw new Error('Firebase Web API Key is not configured on the server. Add FIREBASE_WEB_API_KEY to your .env file.');
+  }
+
   firebase.initializeApp(config);
 }
 

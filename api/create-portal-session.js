@@ -1,6 +1,7 @@
 const corsMiddleware = require('../lib/cors');
 const { createPortalSession } = require('../lib/stripe');
 const { getUser } = require('../lib/firebase');
+const { verifyToken } = require('../lib/auth');
 
 async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -8,7 +9,14 @@ async function handler(req, res) {
   }
 
   try {
-    const { userId } = req.body;
+    // Get userId from auth token or body
+    let userId = req.body.userId;
+    if (!userId) {
+      try {
+        const decoded = await verifyToken(req);
+        userId = decoded?.uid;
+      } catch (_) {}
+    }
 
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required' });
