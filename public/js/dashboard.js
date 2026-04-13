@@ -1,986 +1,861 @@
-/**
- * Dashboard page logic
- * Handles overview, profiles, subscription, Binance markets, settings
- */
+/* ═══════════════════════════════════════════════════════════════════════════
+   BTEP User Dashboard — dashboard.js
+   ═══════════════════════════════════════════════════════════════════════════ */
+let myProfiles=[], myTrades=[], myFeedback=[], userData=null;
+let tradeMode='paper'; // paper | live
 
-let currentUser   = null;
-let userData      = null;
-let profilesData  = [];
-let subData       = null;
-let tickerInterval = null;
+// ── Init ─────────────────────────────────────────────────────────────────────
+(async()=>{try{await initFirebase();const u=await requireAuth();userData=u;
+document.getElementById('userName').textContent=u.displayName||u.email.split('@')[0];
+document.getElementById('userAvatar').textContent=avatarInitials(u.displayName,u.email);
+initNav();await loadAll();document.getElementById('pageLoader').style.display='none'}catch(e){document.getElementById('pageLoader').innerHTML=`<div class="empty-state"><p style="color:var(--danger)">${esc(e.message)}</p><a href="/login.html" class="btn btn-primary btn-sm mt-2">Login</a></div>`}})();
 
-const BINANCE_TICKERS = ['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','ADAUSDT','DOGEUSDT','AVAXUSDT'];
+function initNav(){document.querySelectorAll('.nav-item[data-section]').forEach(n=>{n.addEventListener('click',()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));n.classList.add('active');const s=n.dataset.section;document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));const el=document.getElementById('section-'+s);if(el)el.classList.add('active');document.getElementById('topbarTitle').textContent=n.textContent.trim()})})}
 
-// ── LOCAL KEY STORAGE (browser localStorage, never sent to server) ────────────
+async function loadAll(){
+try{
+const[profR,subR]=await Promise.all([apiCall('GET','/profiles'),apiCall('POST','/verify-subscription',{})]);
+myProfiles=profR.profiles||[];
+document.getElementById('profileCount').textContent=myProfiles.length;
+renderProfiles();renderOverview(subR);renderSubInfo(subR);renderSettings();
+// Load trades
+await loadMyTrades();
+}catch(e){showToast(e.message,'error')}}
 
-/**
- * Derive a 256-bit AES-GCM key from the user's UID using PBKDF2.
- * This ensures keys are bound to the logged-in user.
- */
-async function deriveKey(uid) {
-  if (!uid) throw new Error('UID is required for key derivation');
-  try {
-    const enc = new TextEncoder();
-    const baseKey = await crypto.subtle.importKey(
-      'raw', enc.encode(uid), 'PBKDF2', false, ['deriveKey']
-    );
-    return crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: enc.encode('btep-web-v1'), iterations: 100000, hash: 'SHA-256' },
-      baseKey,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-  } catch (err) {
-    console.error('Key derivation failed:', err);
-    throw new Error('Failed to derive encryption key: ' + err.message);
+function setTradeMode(mode){
+tradeMode=mode;
+document.getElementById('paperBtn').classList.toggle('active',mode==='paper');
+document.getElementById('liveBtn').classList.toggle('active',mode==='live');
+const badge=document.getElementById('topbarModeBadge');
+if(badge){badge.textContent=mode==='live'?'LIVE MODE':'PAPER MODE';badge.className='topbar-mode-badge '+(mode==='live'?'live':'paper')}
+showToast(`Switched to ${mode==='live'?'Live':'Paper'} mode`,mode==='live'?'warning':'info')}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════════════════════════
+function renderOverview(sub){
+const activeProfiles=myProfiles.filter(p=>p.enabled).length;
+const liveProfiles=myProfiles.filter(p=>p.type==='live').length;
+const testnetProfiles=myProfiles.filter(p=>p.type==='testnet').length;
+document.getElementById('statProfiles').textContent=activeProfiles;
+document.getElementById('statTrades').textContent=liveProfiles;
+document.getElementById('statOpen').textContent=testnetProfiles;
+document.getElementById('statPnl').textContent='—';
+document.getElementById('statPnl').style.color='var(--text-muted)';
+
+// Update plan badge (only when sub data is provided)
+if(sub){const el=document.getElementById('userPlanBadge');
+if(el){const m=planBadge(sub.plan,sub.status);
+el.className=(m.match(/class="([^"]+)"/)||[])[1]||'badge badge-muted';
+el.textContent=(m.match(/>([^<]*)</)||[])[1]||'Free'}}
+
+// Quick actions instead of recent trades
+const c=document.getElementById('recentTradesList');
+c.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+<div class="card" style="padding:12px;cursor:pointer" onclick="document.querySelector('[data-section=trades]').click()">
+<div class="text-sm fw-600">View Trade History</div>
+<div class="text-xs text-muted mt-1">Connect to Binance and view real trades</div>
+</div>
+<div class="card" style="padding:12px;cursor:pointer" onclick="document.querySelector('[data-section=profiles]').click()">
+<div class="text-sm fw-600">Manage API Profiles</div>
+<div class="text-xs text-muted mt-1">${myProfiles.length} profile(s) configured</div>
+</div>
+<div class="card" style="padding:12px;cursor:pointer" onclick="document.querySelector('[data-section=subscription]').click()">
+<div class="text-sm fw-600">Subscription</div>
+<div class="text-xs text-muted mt-1">${sub?.plan?sub.plan.charAt(0).toUpperCase()+sub.plan.slice(1):'Free'} plan</div>
+</div>
+</div>`}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PROFILES
+// ═══════════════════════════════════════════════════════════════════════════
+function renderProfiles(){
+const c=document.getElementById('profileList');
+if(!myProfiles.length){c.innerHTML='<div class="empty-state"><p>No API profiles yet. Add one to get started!</p></div>';return}
+c.innerHTML=myProfiles.map(p=>`<div class="profile-card">
+<div class="profile-card-head">
+<div class="profile-card-avatar ${p.type}">${p.type==='live'?'L':'T'}</div>
+<div class="profile-card-info">
+<div class="profile-card-name">${esc(p.name)}</div>
+<div class="profile-card-type">${p.type==='live'?'Live Trading':'Testnet'}</div>
+</div>
+<span class="badge ${p.enabled?'badge-success':'badge-muted'}">${p.enabled?'Active':'Off'}</span>
+</div>
+<div class="profile-card-api">API: ${esc(p.apiKeyMasked||'••••••••')}</div>
+<div class="profile-card-actions">
+<button class="btn btn-ghost btn-sm" onclick="toggleProfile('${p.id}',${!p.enabled})">${p.enabled?'Disable':'Enable'}</button>
+<button class="btn btn-ghost btn-sm" onclick="editProfile('${p.id}')">✎ Edit</button>
+<button class="btn btn-ghost btn-sm text-danger" onclick="deleteProfile('${p.id}')">🗑</button>
+</div>
+</div>`).join('');
+const max=5;const live=myProfiles.filter(p=>p.type==='live').length;
+document.getElementById('profileLimitInfo').textContent=`${myProfiles.length}/${max} profiles · ${live} live accounts`}
+
+function openProfileModal(id){
+document.getElementById('profileModalTitle').textContent=id?'Edit Profile':'Add API Profile';
+document.getElementById('profileModalId').value=id||'';
+if(id){const p=myProfiles.find(x=>x.id===id);if(p){document.getElementById('profName').value=p.name;document.getElementById('profType').value=p.type;document.getElementById('profApiKey').value='';document.getElementById('profSecretKey').value='';document.getElementById('profApiKey').placeholder=p.apiKeyMasked||'Enter new key';}
+}else{['profName','profApiKey','profSecretKey'].forEach(x=>document.getElementById(x).value='');document.getElementById('profType').value='testnet'}
+document.getElementById('profileModalAlert').style.display='none';
+openModal('profileModal')}
+
+function editProfile(id){openProfileModal(id)}
+
+async function saveProfile(){
+const btn=document.getElementById('saveProfileBtn');btn.disabled=true;btn.textContent='Saving…';
+const id=document.getElementById('profileModalId').value;
+const body={name:document.getElementById('profName').value,type:document.getElementById('profType').value};
+const ak=document.getElementById('profApiKey').value;if(ak)body.apiKey=ak;
+const sk=document.getElementById('profSecretKey').value;if(sk)body.secretKey=sk;
+if(id)body.id=id;
+try{await apiCall('POST','/profiles',body);showToast(id?'Profile updated':'Profile created','success');closeModal('profileModal');await refreshProfiles()}catch(e){const a=document.getElementById('profileModalAlert');a.textContent=e.message;a.className='alert alert-danger';a.style.display='block'}finally{btn.disabled=false;btn.textContent='Save'}}
+
+async function toggleProfile(id,enabled){
+try{await apiCall('PATCH','/profiles',{id,enabled});showToast(`Profile ${enabled?'enabled':'disabled'}`,'success');await refreshProfiles()}catch(e){showToast(e.message,'error')}}
+
+async function deleteProfile(id){
+if(!confirm('Delete this profile? API keys will be permanently removed.'))return;
+try{await apiCall('DELETE',`/profiles?id=${id}`);showToast('Profile deleted','success');await refreshProfiles()}catch(e){showToast(e.message,'error')}}
+
+async function refreshProfiles(){
+try{const r=await apiCall('GET','/profiles');myProfiles=r.profiles||[];document.getElementById('profileCount').textContent=myProfiles.length;renderProfiles()}catch(e){showToast(e.message,'error')}}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TRADES - Binance Live Data Viewer
+// ═══════════════════════════════════════════════════════════════════════════
+let selectedTradeProfile=null;
+let selectedTradeMarket='spot';
+let selectedTradeAction='orders';
+
+function renderTradesProfileGrid(){
+const c=document.getElementById('tradesProfileGrid');
+if(!myProfiles.length){
+c.innerHTML='<div class="empty-state"><p>No API profiles configured. Go to API Profiles to add one.</p></div>';
+return}
+c.innerHTML=myProfiles.map(p=>`<div class="trades-profile-card">
+<div class="trades-profile-card-head">
+<div class="trades-profile-avatar ${p.type}">${p.type==='live'?'L':'T'}</div>
+<div class="trades-profile-info">
+<div class="trades-profile-name">${esc(p.name)}</div>
+<div class="trades-profile-type">${p.type==='live'?'Live Trading':'Testnet (Paper)'}</div>
+</div>
+<span class="badge ${p.enabled?'badge-success':'badge-muted'}">${p.enabled?'Active':'Off'}</span>
+</div>
+<div class="trades-profile-api">API: ${esc(p.apiKeyMasked||'Not configured')}</div>
+<button class="btn btn-primary trades-profile-btn" onclick="openTradesViewer('${p.id}')">
+<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+View Trade History
+</button>
+</div>`).join('')}
+
+function openTradesViewer(profileId){
+const profile=myProfiles.find(p=>p.id===profileId);
+if(!profile){showToast('Profile not found','error');return}
+selectedTradeProfile=profile;
+selectedSymbol='';
+document.getElementById('tradeSymbolFilter').value='';
+// Update viewer header
+document.getElementById('viewerProfileName').textContent=profile.name;
+document.getElementById('viewerProfileType').textContent=profile.type==='live'?'Live Trading':'Testnet (Paper)';
+document.getElementById('viewerAvatar').textContent=profile.type==='live'?'L':'T';
+document.getElementById('viewerAvatar').style.background=profile.type==='live'?'linear-gradient(135deg,var(--danger),#c53030)':'linear-gradient(135deg,var(--primary),#4a7090)';
+// Show viewer, update UI
+document.getElementById('tradesProfileGrid').classList.add('hidden');
+document.getElementById('tradesViewer').classList.remove('hidden');
+// Reset to defaults
+selectTradeMarket('spot');
+selectTradeAction('orders');
+document.getElementById('tradesResults').innerHTML='<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>';
+document.getElementById('tradesWhitelistWarning').classList.add('hidden');
+// Pre-fetch symbols
+fetchSymbols()}
+
+function closeTradesViewer(){
+selectedTradeProfile=null;
+selectedSymbol='';
+document.getElementById('tradeSymbolFilter').value='';
+document.getElementById('tradesViewer').classList.add('hidden');
+document.getElementById('tradesProfileGrid').classList.remove('hidden')}
+
+function selectTradeMarket(market){
+selectedTradeMarket=market;
+selectedSymbol='';
+document.getElementById('tradeSymbolFilter').value='';
+document.querySelectorAll('.trades-market-tab').forEach(t=>{
+t.classList.toggle('active',t.dataset.market===market)});
+// Positions only for futures
+const posTab=document.querySelector('[data-action="positions"]');
+if(market==='spot'){
+if(selectedTradeAction==='positions')selectTradeAction('orders');
+posTab.style.display='none'}else{posTab.style.display=''}
+document.getElementById('tradesResults').innerHTML='<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>';
+// Pre-fetch symbols for new market
+fetchSymbols(true)}
+
+function selectTradeAction(action){
+selectedTradeAction=action;
+document.querySelectorAll('.trades-action-tab').forEach(t=>{
+t.classList.toggle('active',t.dataset.action===action)});
+// Show/hide symbol filter based on action
+const symbolInput=document.getElementById('tradeSymbolFilter');
+if(action==='orders'||action==='positions'){
+symbolInput.placeholder='Search symbol (optional)'}
+else{
+symbolInput.placeholder='Search symbol (required)'}
+// Auto-fetch if we already have a symbol selected
+if(selectedSymbol){
+fetchBinanceData()}
+else{
+document.getElementById('tradesResults').innerHTML='<div class="empty-state"><p>'+
+(action==='positions'?'Click Fetch Data to view positions':'Select a symbol to view data')+'</p></div>'}}
+
+async function fetchBinanceData(){
+if(!selectedTradeProfile){showToast('No profile selected','error');return}
+const symbol=selectedSymbol||(document.getElementById('tradeSymbolFilter').value||'').trim().toUpperCase();
+// Validate symbol requirement
+if((selectedTradeAction==='trades'||selectedTradeAction==='allOrders')&&!symbol){
+showToast('Please select a symbol first','warning');
+document.getElementById('tradeSymbolFilter').focus();
+return}
+const resultsEl=document.getElementById('tradesResults');
+const warningEl=document.getElementById('tradesWhitelistWarning');
+resultsEl.innerHTML='<div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Connecting to Binance...</p></div>';
+warningEl.classList.add('hidden');
+try{
+const r=await apiCall('POST','/binance-history',{
+profileId:selectedTradeProfile.id,
+market:selectedTradeMarket,
+action:selectedTradeAction,
+symbol:symbol||undefined,
+limit:100});
+if(!r.success){
+if(r.ipWhitelistRequired){
+warningEl.classList.remove('hidden');
+document.getElementById('whitelistMessage').textContent=r.error.replace('IP_WHITELIST_ERROR:','').trim();
+resultsEl.innerHTML='<div class="empty-state"><p class="text-danger">IP whitelist error. See warning above.</p></div>';
+return}
+// Show Binance error clearly
+resultsEl.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:400px">
+<strong>Binance Error</strong>
+<p class="text-sm mt-1">${esc(r.error)}</p>
+</div></div>`;
+return}
+renderBinanceResults(r.data,r.action)}
+catch(e){
+resultsEl.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:400px">
+<strong>Connection Error</strong>
+<p class="text-sm mt-1">${esc(e.message)}</p>
+</div></div>`}}
+
+function renderBinanceResults(data,action){
+const c=document.getElementById('tradesResults');
+if(!data||!data.length){
+c.innerHTML='<div class="empty-state"><p>No data found</p></div>';return}
+if(action==='orders'){
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${data.map(o=>`<tr>
+<td class="text-sm fw-600">${esc(o.symbol)}</td>
+<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${o.side}</span></td>
+<td class="text-xs">${esc(o.type)}</td>
+<td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
+<td class="text-sm">${o.origQty}</td>
+<td class="text-sm">${o.executedQty||0}</td>
+<td><span class="badge badge-primary">${o.status}</span></td>
+<td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
+</tr>`).join('')}</tbody></table></div>`}
+else if(action==='positions'){
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Size</th><th>Entry Price</th><th>Mark Price</th><th>Unrealized PnL</th><th>Leverage</th></tr></thead><tbody>${data.map(p=>{
+const pnl=parseFloat(p.unRealizedProfit||0);
+const side=parseFloat(p.positionAmt)>0?'LONG':'SHORT';
+return`<tr>
+<td class="text-sm fw-600">${esc(p.symbol)}</td>
+<td><span class="badge ${side==='LONG'?'badge-success':'badge-danger'}">${side}</span></td>
+<td class="text-sm">${Math.abs(parseFloat(p.positionAmt))}</td>
+<td class="text-sm">${parseFloat(p.entryPrice).toFixed(4)}</td>
+<td class="text-sm">${parseFloat(p.markPrice).toFixed(4)}</td>
+<td class="text-sm ${pnl>=0?'text-success':'text-danger'}">${pnl>=0?'+':''}${pnl.toFixed(4)}</td>
+<td class="text-sm">${p.leverage}x</td>
+</tr>`}).join('')}</tbody></table></div>`}
+else if(action==='trades'){
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Price</th><th>Qty</th><th>Quote Qty</th><th>Commission</th><th>Time</th></tr></thead><tbody>${data.map(t=>`<tr>
+<td class="text-sm fw-600">${esc(t.symbol)}</td>
+<td><span class="badge ${t.isBuyer?'badge-success':'badge-danger'}">${t.isBuyer?'BUY':'SELL'}</span></td>
+<td class="text-sm">${t.price}</td>
+<td class="text-sm">${t.qty}</td>
+<td class="text-sm">${t.quoteQty||parseFloat(t.price)*parseFloat(t.qty)}</td>
+<td class="text-xs text-muted">${t.commission} ${t.commissionAsset||''}</td>
+<td class="text-xs text-muted">${formatDateTime(t.time)}</td>
+</tr>`).join('')}</tbody></table></div>`}
+else if(action==='allOrders'){
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${data.map(o=>`<tr>
+<td class="text-sm fw-600">${esc(o.symbol)}</td>
+<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${o.side}</span></td>
+<td class="text-xs">${esc(o.type)}</td>
+<td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
+<td class="text-sm">${o.origQty}</td>
+<td class="text-sm">${o.executedQty||0}</td>
+<td><span class="badge ${o.status==='FILLED'?'badge-success':o.status==='CANCELED'?'badge-muted':'badge-primary'}">${o.status}</span></td>
+<td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
+</tr>`).join('')}</tbody></table></div>`}}
+
+// Legacy function - now renders profile cards instead
+async function loadMyTrades(){renderTradesProfileGrid()}
+function renderMyTrades(){renderTradesProfileGrid()}
+
+// Symbol Search & Autocomplete
+// ═══════════════════════════════════════════════════════════════════════════
+let symbolsCache={};
+let symbolsLoading=false;
+let symbolsLoadPromise=null;
+let searchDebounceTimer=null;
+let selectedSymbol='';
+
+async function fetchSymbols(force=false){
+if(!selectedTradeProfile)return[];
+const cacheKey=`${selectedTradeProfile.id}_${selectedTradeMarket}`;
+if(!force&&symbolsCache[cacheKey]&&symbolsCache[cacheKey].length)return symbolsCache[cacheKey];
+// If already loading, wait for the existing promise
+if(symbolsLoading&&symbolsLoadPromise)return symbolsLoadPromise;
+symbolsLoading=true;
+const loadingEl=document.getElementById('symbolDropdownLoading');
+const listEl=document.getElementById('symbolDropdownList');
+if(loadingEl)loadingEl.classList.remove('hidden');
+if(listEl)listEl.innerHTML='';
+symbolsLoadPromise=(async()=>{
+try{
+const r=await apiCall('POST','/binance-history',{
+profileId:selectedTradeProfile.id,
+market:selectedTradeMarket,
+action:'symbols'});
+symbolsLoading=false;
+symbolsLoadPromise=null;
+if(loadingEl)loadingEl.classList.add('hidden');
+if(!r.success){
+if(listEl)listEl.innerHTML=`<div class="symbol-dropdown-empty text-danger">${esc(r.error)}</div>`;
+return[]}
+symbolsCache[cacheKey]=r.data||[];
+console.log('Fetched',symbolsCache[cacheKey].length,'symbols for',cacheKey);
+return symbolsCache[cacheKey]}
+catch(e){
+symbolsLoading=false;
+symbolsLoadPromise=null;
+if(loadingEl)loadingEl.classList.add('hidden');
+if(listEl)listEl.innerHTML=`<div class="symbol-dropdown-empty text-danger">${esc(e.message)}</div>`;
+return[]}})();
+return symbolsLoadPromise}
+
+function searchSymbols(query){
+clearTimeout(searchDebounceTimer);
+searchDebounceTimer=setTimeout(async()=>{
+const dropdown=document.getElementById('symbolDropdown');
+const listEl=document.getElementById('symbolDropdownList');
+dropdown.classList.remove('hidden');
+const symbols=await fetchSymbols();
+// If no symbols loaded (error already shown by fetchSymbols), exit
+if(!symbols||!symbols.length){
+// Don't overwrite error message if already shown
+if(listEl&&!listEl.innerHTML.includes('text-danger')){
+listEl.innerHTML='<div class="symbol-dropdown-empty">Failed to load symbols</div>'}
+return}
+const q=query.toUpperCase().trim();
+let filtered=symbols;
+if(q){
+// Prioritize exact matches and prefix matches
+const exact=symbols.filter(s=>s.symbol===q);
+const prefix=symbols.filter(s=>s.symbol.startsWith(q)&&s.symbol!==q);
+const contains=symbols.filter(s=>s.symbol.includes(q)&&!s.symbol.startsWith(q));
+filtered=[...exact,...prefix,...contains].slice(0,15)}
+else{
+// Show popular pairs when no query
+const popular=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','DOTUSDT','LINKUSDT'];
+filtered=symbols.filter(s=>popular.includes(s.symbol)).slice(0,10);
+if(!filtered.length)filtered=symbols.slice(0,10)}
+if(!filtered.length){
+listEl.innerHTML='<div class="symbol-dropdown-empty">No matching symbols for "'+esc(q)+'"</div>';
+return}
+listEl.innerHTML=filtered.map(s=>`<div class="symbol-dropdown-item${selectedSymbol===s.symbol?' selected':''}" onclick="selectSymbol('${s.symbol}')">
+<span class="symbol-name">${s.symbol}</span>
+<span class="symbol-pair">${s.baseAsset}/${s.quoteAsset}</span>
+</div>`).join('')},150)}
+
+function selectSymbol(symbol){
+selectedSymbol=symbol;
+document.getElementById('tradeSymbolFilter').value=symbol;
+hideSymbolDropdown();
+// Auto-fetch data after selecting symbol
+fetchBinanceData()}
+
+function showSymbolDropdown(){
+const dropdown=document.getElementById('symbolDropdown');
+dropdown.classList.remove('hidden');
+searchSymbols(document.getElementById('tradeSymbolFilter').value||'')}
+
+function hideSymbolDropdown(){
+const dropdown=document.getElementById('symbolDropdown');
+dropdown.classList.add('hidden')}
+
+// Hide dropdown when clicking outside
+document.addEventListener('click',e=>{
+const container=document.querySelector('.symbol-search-container');
+if(container&&!container.contains(e.target)){
+hideSymbolDropdown()}});
+
+function handleSymbolKeydown(e){
+if(e.key==='Escape'){
+hideSymbolDropdown();
+e.target.blur()}
+else if(e.key==='Enter'){
+e.preventDefault();
+// Select first item in dropdown if available
+const firstItem=document.querySelector('.symbol-dropdown-item');
+if(firstItem){
+const symbol=firstItem.querySelector('.symbol-name').textContent;
+selectSymbol(symbol)}
+else{
+// No dropdown, just fetch with current value
+selectedSymbol=e.target.value.toUpperCase();
+fetchBinanceData()}}}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SUBSCRIPTION & BILLING
+// ═══════════════════════════════════════════════════════════════════════════
+let billingData=null;
+
+async function loadBillingInfo(){
+  try{
+    const r=await apiCall('GET','/billing');
+    billingData=r;
+    renderBillingDashboard();
+  }catch(e){
+    console.error('Load billing error:',e);
+    // Fallback to old subscription rendering
+    renderSubInfoFallback(subData);
   }
 }
 
-async function encryptValue(uid, plaintext) {
-  if (!plaintext) return '';
-  try {
-    const key = await deriveKey(uid);
-    const iv  = crypto.getRandomValues(new Uint8Array(12));
-    const enc = new TextEncoder();
-    const buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
-    const combined = new Uint8Array(iv.byteLength + buf.byteLength);
-    combined.set(iv, 0);
-    combined.set(new Uint8Array(buf), iv.byteLength);
-    return btoa(String.fromCharCode(...combined));
-  } catch (err) {
-    console.error('Encryption failed:', err);
-    throw err;
-  }
-}
-
-async function decryptValue(uid, ciphertext) {
-  if (!ciphertext) return '';
-  try {
-    const key  = await deriveKey(uid);
-    const data = Uint8Array.from(atob(ciphertext), c => c.charCodeAt(0));
-    const iv   = data.slice(0, 12);
-    const buf  = data.slice(12);
-    const dec  = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, buf);
-    return new TextDecoder().decode(dec);
-  } catch { return ''; }
-}
-
-function profileStorageKey(uid, profileId) {
-  return `btep_web_keys_${uid}_${profileId}`;
-}
-
-async function saveProfileKeys(uid, profileId, apiKey, secretKey) {
-  const encApi    = await encryptValue(uid, apiKey);
-  const encSecret = await encryptValue(uid, secretKey);
-  localStorage.setItem(profileStorageKey(uid, profileId), JSON.stringify({ encApi, encSecret }));
-}
-
-async function loadProfileKeys(uid, profileId) {
-  const raw = localStorage.getItem(profileStorageKey(uid, profileId));
-  if (!raw) return { apiKey: '', secretKey: '' };
-  try {
-    const { encApi, encSecret } = JSON.parse(raw);
-    const [apiKey, secretKey] = await Promise.all([
-      decryptValue(uid, encApi),
-      decryptValue(uid, encSecret)
-    ]);
-    return { apiKey, secretKey };
-  } catch (err) {
-    console.error('Failed to load profile keys:', err);
-    return { apiKey: '', secretKey: '' };
-  }
-}
-
-function removeProfileKeys(uid, profileId) {
-  localStorage.removeItem(profileStorageKey(uid, profileId));
-}
-
-function hasProfileKeys(uid, profileId) {
-  return !!localStorage.getItem(profileStorageKey(uid, profileId));
-}
-
-function toggleFieldVisibility(fieldId, btn) {
-  const el = document.getElementById(fieldId);
-  if (!el) return;
-  if (el.type === 'password') { el.type = 'text'; btn.textContent = '🙈'; }
-  else { el.type = 'password'; btn.textContent = '👁'; }
-}
-
-// ── INIT ──────────────────────────────────────────────────────────────────────
-
-(async () => {
-  try {
-    await initFirebase();
-    currentUser = await requireAuth('/login.html');
-    await loadDashboard();
-  } catch (err) {
-    console.error('Dashboard init error:', err);
-    showToast(err.message || 'Failed to load dashboard', 'error');
-    document.getElementById('pageLoader').classList.add('hidden');
-  }
-})();
-
-async function loadDashboard() {
-  // Populate sidebar + topbar immediately
-  updateUserUI(currentUser);
-
-  // Load data in parallel
-  const [subResult, profileResult] = await Promise.allSettled([
-    loadSubscription(),
-    loadProfiles()
-  ]);
-
-  renderOverview();
-  document.getElementById('pageLoader').classList.add('hidden');
-
-  // Nav
-  initNav();
-
-  // Admin link
-  const tokenResult = await currentUser.getIdTokenResult();
-  if (tokenResult.claims.admin) {
-    addAdminNavLink();
-  }
-}
-
-// ── UI HELPERS ────────────────────────────────────────────────────────────────
-
-function updateUserUI(user) {
-  const initials = avatarInitials(user.displayName, user.email);
-  const name = user.displayName || user.email.split('@')[0];
-
-  document.getElementById('sidebarAvatar').textContent = initials;
-  document.getElementById('topbarAvatar').textContent  = initials;
-  document.getElementById('sidebarName').textContent   = name;
-  document.getElementById('greetName').textContent     = name;
-
-  // Settings prefill
-  document.getElementById('settingName').value  = user.displayName || '';
-  document.getElementById('settingEmail').value = user.email || '';
-}
-
-function addAdminNavLink() {
-  const nav = document.querySelector('.sidebar-nav');
-  const label = document.createElement('div');
-  label.className = 'nav-section-label';
-  label.textContent = 'Admin';
-  const item = document.createElement('a');
-  item.href = '/admin.html';
-  item.className = 'nav-item';
-  item.innerHTML = `<svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Admin Panel <span class="nav-badge" style="background:var(--danger)">Admin</span>`;
-  nav.appendChild(label);
-  nav.appendChild(item);
-}
-
-// ── NAV ───────────────────────────────────────────────────────────────────────
-
-function initNav() {
-  document.querySelectorAll('.nav-item[data-section]').forEach(item => {
-    item.addEventListener('click', () => navigate(item.dataset.section));
-  });
-}
-
-function navigate(sectionId) {
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
-
-  const section = document.getElementById(`section-${sectionId}`);
-  if (section) section.classList.add('active');
-
-  const navItem = document.querySelector(`.nav-item[data-section="${sectionId}"]`);
-  if (navItem) navItem.classList.add('active');
-
-  const titles = {
-    overview: 'Overview', profiles: 'API Profiles', subscription: 'Subscription',
-    binance: 'Binance Markets', settings: 'Settings'
-  };
-  document.getElementById('topbarTitle').textContent = titles[sectionId] || sectionId;
-
-  // Lazy loads
-  if (sectionId === 'binance') startBinanceTickers();
-  else stopBinanceTickers();
-}
-
-// ── DATA LOADING ───────────────────────────────────────────────────────────────
-
-async function loadSubscription() {
-  try {
-    const data = await apiCall('POST', '/verify-subscription', { userId: currentUser.uid, includeDetails: true });
-    subData = data;
-
-    const planText   = data.plan ? data.plan.charAt(0).toUpperCase() + data.plan.slice(1) : 'Free';
-    const status     = data.status || 'none';
-
-    document.getElementById('sidebarPlan').textContent    = `${planText} Plan`;
-    document.getElementById('topbarPlan').innerHTML       = planBadge(data.plan, status);
-    document.getElementById('statPlan').textContent       = planText;
-    document.getElementById('statStatus').innerHTML       = statusBadge(status);
-    document.getElementById('statLive').textContent       = data.maxLiveAccounts ?? 0;
-    document.getElementById('statLiveLimit').textContent  = data.maxLiveAccounts ? `up to ${data.maxLiveAccounts}` : 'Upgrade to access';
-
-    renderCurrentPlan(data);
-    renderOverviewSub(data);
-    return data;
-  } catch (err) {
-    console.warn('Subscription load error:', err);
-  }
-}
-
-function renderCurrentPlan(data) {
-  const el = document.getElementById('currentPlanInfo');
-  const plan   = data?.plan || 'free';
-  const status = data?.status || 'none';
-  const isActive = ['active', 'trialing'].includes(status);
-  const periodEnd = data?.currentPeriodEnd ? new Date(data.currentPeriodEnd).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : null;
-  const startDate = data?.created ? new Date(data.created).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : null;
-  const billingAmount = data?.billingAmount ? `$${data.billingAmount}` : null;
-  const billingInterval = data?.billingInterval || 'month';
-  const pm = data?.paymentMethod;
-  const cardBrand = pm?.brand ? pm.brand.charAt(0).toUpperCase() + pm.brand.slice(1) : null;
-  const cardLast4 = pm?.last4;
-  const cardExp = pm?.expMonth && pm?.expYear ? `${String(pm.expMonth).padStart(2,'0')}/${pm.expYear}` : null;
-
-  let detailsHtml = '';
-  if (isActive && plan !== 'free') {
-    detailsHtml = `
-      <div class="subscription-details mt-4" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;padding:16px;background:var(--bg-card);border-radius:8px;border:1px solid var(--border-color)">
-        <div>
-          <div class="text-sm text-muted mb-1">Billing Amount</div>
-          <div style="font-size:1.1rem;font-weight:600;color:var(--primary)">${billingAmount}/${billingInterval}</div>
-        </div>
-        <div>
-          <div class="text-sm text-muted mb-1">Payment Method</div>
-          <div style="display:flex;align-items:center;gap:8px">
-            ${cardBrand ? `<span style="font-weight:600">${cardBrand}</span>` : ''}
-            ${cardLast4 ? `<span style="color:var(--text-secondary)">•••• ${cardLast4}</span>` : '<span class="text-muted">Not set</span>'}
-            ${cardExp ? `<span class="text-muted" style="font-size:.8rem">(exp ${cardExp})</span>` : ''}
-          </div>
-        </div>
-        <div>
-          <div class="text-sm text-muted mb-1">Member Since</div>
-          <div style="font-weight:600;color:var(--text-secondary)">${startDate || 'N/A'}</div>
-        </div>
-        <div>
-          <div class="text-sm text-muted mb-1">Next Billing</div>
-          <div style="font-weight:600;color:var(--text-secondary)">${periodEnd || 'N/A'}</div>
-        </div>
-      </div>
-    `;
-  }
-
-  // Invoices section
-  let invoicesHtml = '';
-  if (data?.invoices && data.invoices.length > 0) {
-    const invoiceRows = data.invoices.map(inv => {
-      const invDate = new Date(inv.date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-      const invStatus = inv.status === 'paid' 
-        ? '<span style="color:var(--success);font-size:.75rem;font-weight:600">PAID</span>' 
-        : `<span style="color:var(--warning);font-size:.75rem;font-weight:600">${inv.status.toUpperCase()}</span>`;
-      return `
-        <tr style="border-bottom:1px solid var(--border-color)">
-          <td style="padding:10px 0;color:var(--text-secondary)">${inv.number || inv.id.slice(-8)}</td>
-          <td style="padding:10px 0;color:var(--text-muted)">${invDate}</td>
-          <td style="padding:10px 0;font-weight:600">$${inv.amount.toFixed(2)}</td>
-          <td style="padding:10px 0">${invStatus}</td>
-          <td style="padding:10px 0;text-align:right">
-            ${inv.pdfUrl ? `<a href="${inv.pdfUrl}" target="_blank" class="text-primary" style="font-size:.8rem;text-decoration:none">Download</a>` : ''}
-            ${inv.hostedUrl ? `<a href="${inv.hostedUrl}" target="_blank" class="text-primary" style="font-size:.8rem;text-decoration:none;margin-left:8px">View</a>` : ''}
-          </td>
-        </tr>
-      `;
-    }).join('');
-    
-    invoicesHtml = `
-      <div class="mt-4">
-        <div style="font-weight:600;margin-bottom:12px;color:var(--text-primary)">Payment History</div>
-        <div style="overflow-x:auto">
-          <table style="width:100%;font-size:.85rem;border-collapse:collapse">
-            <thead>
-              <tr style="border-bottom:2px solid var(--border-color);text-align:left">
-                <th style="padding:8px 0;color:var(--text-muted);font-weight:500">Invoice</th>
-                <th style="padding:8px 0;color:var(--text-muted);font-weight:500">Date</th>
-                <th style="padding:8px 0;color:var(--text-muted);font-weight:500">Amount</th>
-                <th style="padding:8px 0;color:var(--text-muted);font-weight:500">Status</th>
-                <th style="padding:8px 0;color:var(--text-muted);font-weight:500;text-align:right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>${invoiceRows}</tbody>
-          </table>
-        </div>
-      </div>
-    `;
-  }
-
-  el.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-      <div>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-          <span style="font-size:1.1rem;font-weight:700">${plan.charAt(0).toUpperCase()+plan.slice(1)} Plan</span>
-          ${statusBadge(status)}
-        </div>
-        ${periodEnd ? `<div class="text-sm text-muted">Current period ends <strong style="color:var(--text-secondary)">${periodEnd}</strong></div>` : '<div class="text-sm text-muted">No active subscription</div>'}
-        ${data?.cancelAtPeriodEnd ? `<div class="alert alert-warning mt-2" style="font-size:.8rem">⚠ Subscription cancels at period end</div>` : ''}
-      </div>
-      <div class="flex gap-2">
-        ${isActive && plan !== 'premium' ? `<button class="btn btn-primary btn-sm" onclick="navigate('subscription')">Upgrade</button>` : ''}
-        ${isActive ? `<button class="btn btn-secondary btn-sm" onclick="openBillingPortal()">Manage Billing</button>` : `<button class="btn btn-primary btn-sm" onclick="navigate('subscription')">Get Started</button>`}
-      </div>
-    </div>
-    ${detailsHtml}
-    ${invoicesHtml}
-  `;
-}
-
-function renderOverviewSub(data) {
-  const plan   = data?.plan || 'free';
-  const status = data?.status || 'none';
-  const isActive = ['active', 'trialing'].includes(status);
-  document.getElementById('overviewSub').innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:10px;font-size:.85rem">
-      <div class="flex justify-between"><span class="text-muted">Plan</span><span class="fw-600">${plan.charAt(0).toUpperCase()+plan.slice(1)}</span></div>
-      <div class="flex justify-between"><span class="text-muted">Status</span>${statusBadge(status)}</div>
-      <div class="flex justify-between"><span class="text-muted">Live Accounts</span><span class="fw-600">${data?.maxLiveAccounts ?? 0}</span></div>
-      <div class="flex justify-between"><span class="text-muted">Multi-account</span><span class="fw-600">${plan === 'premium' ? '✓ Enabled' : '✕ Not available'}</span></div>
-    </div>
-    ${!isActive ? `<button class="btn btn-primary btn-sm btn-full mt-3" onclick="navigate('subscription')">Upgrade Now →</button>` : ''}`;
-}
-
-async function loadProfiles() {
-  try {
-    // Fetch profiles with decrypted keys from server
-    const data = await apiCall('GET', '/profiles?includeKeys=true');
-    profilesData = data.profiles || [];
-
-    const count = profilesData.length;
-    document.getElementById('profileCountBadge').textContent = count;
-    document.getElementById('statProfiles').textContent = count;
-    document.getElementById('profileCountText').textContent = count;
-
-    const pct = Math.round((count / 5) * 100);
-    document.getElementById('profileProgressBar').style.width = pct + '%';
-
-    renderProfiles();
-    renderOverviewProfiles();
-    return profilesData;
-  } catch (err) {
-    console.warn('Profiles load error:', err);
-    profilesData = [];
-    renderProfiles();
-  }
-}
-
-function renderProfiles() {
-  const el = document.getElementById('profileList');
-  const uid = currentUser?.uid;
+function renderBillingDashboard(){
+  if(!billingData)return;
   
-  if (!profilesData.length) {
-    el.innerHTML = `
-      <div class="empty-state" style="padding:60px 20px">
-        <div style="font-size:64px;margin-bottom:16px">🔑</div>
-        <h3 style="margin-bottom:8px;color:var(--text-primary)">No API Profiles Yet</h3>
-        <p style="color:var(--text-muted);margin-bottom:20px">Connect your Binance account to start trading</p>
-        <button class="btn btn-primary" onclick="openAddProfile()">
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="margin-right:6px"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Add First Profile
-        </button>
-      </div>`;
+  const sub=billingData.subscription||{};
+  const plans=billingData.availablePlans||[];
+  const history=billingData.billingHistory||[];
+  const invoices=billingData.invoices||[];
+  
+  // Current plan name
+  const planName=sub.plan?(sub.plan.charAt(0).toUpperCase()+sub.plan.slice(1)):'Free';
+  document.getElementById('billingPlanName').textContent=planName+' Plan';
+  
+  // Status badge
+  const badge=document.getElementById('billingStatusBadge');
+  badge.textContent=sub.status||'none';
+  badge.className='billing-status-badge '+(sub.status||'none');
+  
+  // Renewal info
+  const renewalInfo=document.getElementById('billingRenewalInfo');
+  const isActive=['active','trialing'].includes(sub.status);
+  if(isActive&&sub.currentPeriodEnd){
+    renewalInfo.style.display='flex';
+    document.getElementById('billingNextDate').textContent=formatDate(sub.currentPeriodEnd);
+    document.getElementById('billingDaysLeft').textContent=(sub.daysUntilRenewal||0)+' days';
+    const plan=plans.find(p=>p.id===sub.plan);
+    document.getElementById('billingMonthlyCost').textContent=plan?'$'+plan.price:'—';
+  }else{
+    renewalInfo.style.display='none';
+  }
+  
+  // Status message
+  const statusMsg=document.getElementById('billingStatusMessage');
+  if(billingData.statusMessage){
+    statusMsg.innerHTML=`<div class="alert alert-${billingData.statusType||'info'}">${billingData.statusMessage}</div>`;
+  }else{
+    statusMsg.innerHTML='';
+  }
+  
+  // Actions
+  const actions=document.getElementById('billingActions');
+  let actionsHtml='';
+  if(isActive){
+    actionsHtml+=`<button class="btn btn-secondary btn-sm" onclick="openPortal()">Manage Billing</button>`;
+    if(sub.cancelAtPeriodEnd){
+      actionsHtml+=`<button class="btn btn-primary btn-sm" onclick="reactivateSub()">Reactivate</button>`;
+    }else{
+      actionsHtml+=`<button class="btn btn-danger btn-sm" onclick="cancelSub()">Cancel</button>`;
+    }
+  }
+  actions.innerHTML=actionsHtml;
+  
+  // Available plans
+  renderAvailablePlans(plans,sub);
+  
+  // Billing history
+  renderBillingHistory(history,invoices);
+  
+  // Enable live mode if subscribed
+  if(isActive)document.getElementById('liveBtn').style.opacity='1';
+  else document.getElementById('liveBtn').style.opacity='.5';
+}
+
+function renderAvailablePlans(plans,currentSub){
+  const grid=document.getElementById('billingPlansGrid');
+  if(!plans.length){
+    grid.innerHTML='<div class="empty-state"><p class="text-sm text-muted">No plans available</p></div>';
     return;
   }
-
-  el.innerHTML = profilesData.map(p => {
-    const hasKeys = p.apiKey && p.secretKey;
-    const typeColor = p.type === 'testnet' ? '#f0b90b' : '#10b981';
-    const typeIcon = p.type === 'testnet' ? '🟡' : '🟢';
-    const typeName = p.type === 'testnet' ? 'Testnet' : 'Live';
+  
+  const isActive=['active','trialing'].includes(currentSub?.status);
+  
+  grid.innerHTML=plans.map(p=>{
+    const isCurrent=isActive&&currentSub?.plan===p.id;
+    const features=(p.features||[]).slice(0,4).join(' • ');
+    let btnText='Subscribe';
+    let btnClass='btn-primary';
+    let btnDisabled='';
     
-    // Mask API keys for display
-    const maskedApiKey = maskKey(p.apiKey);
-    const maskedSecretKey = maskKey(p.secretKey);
+    if(isCurrent){
+      btnText='Current Plan';
+      btnClass='btn-secondary';
+      btnDisabled='disabled';
+    }else if(isActive){
+      const currentTier=currentSub?.plan==='premium'?2:currentSub?.plan==='pro'?1:0;
+      const targetTier=p.id==='premium'?2:p.id==='pro'?1:0;
+      btnText=targetTier>currentTier?'Upgrade':'Downgrade';
+    }
     
-    return `
-    <div class="profile-card">
-      <div class="profile-card-header">
-        <div style="display:flex;align-items:center;gap:12px">
-          <div style="width:40px;height:40px;background:${typeColor}22;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px">${typeIcon}</div>
-          <div>
-            <div class="profile-card-name">${esc(p.name)}</div>
-            <div class="profile-card-type">${typeName}</div>
-          </div>
-        </div>
-        <div class="profile-card-actions">
-          <button class="btn btn-ghost btn-icon" onclick="openEditProfile('${p.id}','${esc(p.name)}','${p.type}')" title="Edit Profile">
-            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
-          <button class="btn btn-ghost btn-icon" onclick="deleteProfile('${p.id}')" title="Delete Profile" style="color:var(--danger)">
-            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
-          </button>
-        </div>
-      </div>
-      
-      <div class="profile-card-body">
-        ${hasKeys ? `
-          <div class="profile-key-group">
-            <div class="profile-key-label">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
-              API Key
-            </div>
-            <div class="profile-key-value-wrapper">
-              <code class="profile-key-value" id="apiKey_${p.id}">${maskedApiKey}</code>
-              <button class="profile-key-toggle" onclick="toggleKeyVisibility('${p.id}','apiKey','${esc(p.apiKey)}')" title="Show/Hide">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              </button>
-              <button class="profile-key-toggle" onclick="copyToClipboard('${esc(p.apiKey)}','API Key')" title="Copy">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-              </button>
-            </div>
-          </div>
-          
-          <div class="profile-key-group">
-            <div class="profile-key-label">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 6v6m6.36-1.64l-4.24-4.24M10.89 10.89L6.65 6.65M23 12h-6M7 12H1m16.36 6.36l-4.24-4.24M10.89 13.11l-4.24 4.24"/></svg>
-              Secret Key
-            </div>
-            <div class="profile-key-value-wrapper">
-              <code class="profile-key-value" id="secretKey_${p.id}">${maskedSecretKey}</code>
-              <button class="profile-key-toggle" onclick="toggleKeyVisibility('${p.id}','secretKey','${esc(p.secretKey)}')" title="Show/Hide">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              </button>
-              <button class="profile-key-toggle" onclick="copyToClipboard('${esc(p.secretKey)}','Secret Key')" title="Copy">
-                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-              </button>
-            </div>
-          </div>
-        ` : `
-          <div class="profile-no-keys">
-            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            <div>
-              <div class="fw-600" style="font-size:0.95rem;margin-bottom:4px">No API Keys Set</div>
-              <div class="text-sm text-muted">Click Edit to add your Binance API credentials</div>
-            </div>
-          </div>
-        `}
-      </div>
-      
-      <div class="profile-card-footer">
-        <div class="text-xs text-muted">
-          <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:middle;margin-right:4px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          Added ${formatDate(p.createdAt)}
-        </div>
-        <div style="display:flex;align-items:center;gap:12px">
-          ${hasKeys ? `
-            <span class="badge badge-success" style="font-size:10px">
-              <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" style="margin-right:3px"><polyline points="20 6 9 17 4 12"/></svg>
-              Verified
-            </span>
-          ` : `
-            <span class="badge" style="background:rgba(245,158,11,.15);color:#f59e0b;border:none;font-size:10px">
-              ⚠ No Keys
-            </span>
-          `}
-          <label class="profile-toggle" title="${p.enabled ? 'Disable' : 'Enable'} this account">
-            <input type="checkbox" ${p.enabled ? 'checked' : ''} onchange="toggleProfileEnabled('${p.id}', this.checked)" ${!hasKeys ? 'disabled' : ''}>
-            <span class="profile-toggle-slider"></span>
-            <span class="profile-toggle-label">${p.enabled ? 'ON' : 'OFF'}</span>
-          </label>
-        </div>
-      </div>
+    return`<div class="billing-plan-option${isCurrent?' current':''}" onclick="${!isCurrent?`selectPlan('${p.id}')`:''}" style="${!isCurrent?'cursor:pointer':''}">
+      <div class="plan-name">${p.name||p.id}</div>
+      <div class="plan-price">$${p.price||0}<span class="text-sm text-muted">/mo</span></div>
+      <div class="plan-features">${features}</div>
+      <button class="btn ${btnClass} btn-sm w-full mt-2" ${btnDisabled} onclick="event.stopPropagation();${!isCurrent?`selectPlan('${p.id}')`:''}">
+        ${btnText}
+      </button>
     </div>`;
   }).join('');
 }
 
-function maskKey(key) {
-  if (!key || key.length < 16) return '••••••••••••••••';
-  return key.substring(0, 8) + '••••••••••••' + key.substring(key.length - 4);
-}
-
-function toggleKeyVisibility(profileId, keyType, fullKey) {
-  const el = document.getElementById(`${keyType}_${profileId}`);
-  if (!el) return;
+function renderBillingHistory(history,invoices){
+  const container=document.getElementById('billingHistoryList');
   
-  if (el.textContent.includes('••••')) {
-    el.textContent = fullKey;
-  } else {
-    el.textContent = maskKey(fullKey);
-  }
-}
-
-function copyToClipboard(text, label) {
-  navigator.clipboard.writeText(text).then(() => {
-    showToast(`${label} copied to clipboard`, 'success');
-  }).catch(err => {
-    showToast('Failed to copy', 'error');
+  // Merge history and invoices
+  const items=[];
+  
+  // Add invoices
+  invoices.forEach(inv=>{
+    items.push({
+      date:inv.created?new Date(inv.created*1000):null,
+      type:'invoice',
+      description:`Invoice ${inv.number||inv.id}`,
+      amount:inv.amount_paid?'$'+(inv.amount_paid/100).toFixed(2):null,
+      status:inv.status
+    });
   });
-}
-
-function openAddProfile() {
-  connectionTestPassed = false;
-  document.getElementById('profileFormTitle').textContent = 'Add API Profile';
-  document.getElementById('profileName').value = '';
-  document.getElementById('profileApiKey').value = '';
-  document.getElementById('profileApiKey').placeholder = 'Enter your Binance API Key';
-  document.getElementById('profileSecretKey').value = '';
-  document.getElementById('profileSecretKey').placeholder = 'Enter your Binance Secret Key';
-  document.getElementById('editProfileId').value = '';
-  document.getElementById('saveProfileBtn').disabled = true;
-  document.getElementById('saveProfileBtn').innerHTML = '<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="margin-right:6px"><polyline points="20 6 9 17 4 12"/></svg>Save Profile';
-  document.getElementById('connectionTestResult').classList.add('hidden');
-  document.getElementById('saveHint').textContent = '⚠ You must test the connection before saving';
-  document.getElementById('saveHint').classList.remove('hidden');
-  setProfileType('testnet');
-  document.getElementById('profileFormAlert').classList.add('hidden');
-  navigate('profile-form');
-  setTimeout(() => document.getElementById('profileName').focus(), 100);
-}
-
-async function openEditProfile(id, name, type) {
-  connectionTestPassed = false;
-  document.getElementById('profileFormTitle').textContent = 'Edit Profile';
-  document.getElementById('profileName').value = name;
-  document.getElementById('editProfileId').value = id;
-  document.getElementById('saveProfileBtn').disabled = true;
-  document.getElementById('saveProfileBtn').innerHTML = '<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" style="margin-right:6px"><polyline points="20 6 9 17 4 12"/></svg>Update Profile';
-  document.getElementById('connectionTestResult').classList.add('hidden');
-  document.getElementById('saveHint').textContent = '⚠ You must test the connection before saving';
-  document.getElementById('saveHint').classList.remove('hidden');
-  setProfileType(type);
-  document.getElementById('profileFormAlert').classList.add('hidden');
-
-  // Load existing keys from server
-  const profile = profilesData.find(p => p.id === id);
-  if (profile) {
-    document.getElementById('profileApiKey').value = profile.apiKey || '';
-    document.getElementById('profileApiKey').placeholder = profile.apiKey ? 'API Key is set — re-enter to change' : 'Enter your Binance API Key';
-    document.getElementById('profileSecretKey').value = profile.secretKey || '';
-    document.getElementById('profileSecretKey').placeholder = profile.secretKey ? 'Secret Key is set — re-enter to change' : 'Enter your Binance Secret Key';
-  }
-
-  navigate('profile-form');
-  setTimeout(() => document.getElementById('profileName').focus(), 100);
-}
-
-function closeAddProfile() {
-  navigate('profiles');
-  // Clear sensitive fields
-  document.getElementById('profileApiKey').value = '';
-  document.getElementById('profileSecretKey').value = '';
-}
-
-function setProfileType(type) {
-  document.getElementById('profileType').value = type;
-  const testnetBtn = document.getElementById('typeTestnetBtn');
-  const liveBtn = document.getElementById('typeLiveBtn');
   
-  if (type === 'testnet') {
-    testnetBtn.classList.add('active');
-    liveBtn.classList.remove('active');
-  } else {
-    testnetBtn.classList.remove('active');
-    liveBtn.classList.add('active');
+  // Add history events
+  history.forEach(h=>{
+    items.push({
+      date:h.timestamp?new Date(h.timestamp):null,
+      type:'event',
+      description:formatEventLabel(h.event),
+      details:h.data
+    });
+  });
+  
+  // Sort by date desc
+  items.sort((a,b)=>(b.date||0)-(a.date||0));
+  
+  if(!items.length){
+    container.innerHTML='<div class="empty-state"><p class="text-sm text-muted">No billing history yet</p></div>';
+    return;
   }
+  
+  container.innerHTML=`<div class="billing-history-list">
+    ${items.slice(0,10).map(item=>`
+      <div class="billing-history-item">
+        <div>
+          <div class="text-sm">${item.description}</div>
+          <div class="text-xs text-muted">${item.date?formatDate(item.date):'—'}</div>
+        </div>
+        ${item.amount?`<div class="text-sm fw-600">${item.amount}</div>`:''}
+        ${item.status?`<span class="badge ${item.status==='paid'?'badge-success':'badge-muted'}">${item.status}</span>`:''}
+      </div>
+    `).join('')}
+  </div>`;
 }
 
-// Track whether connection test passed (reset when keys change)
-let connectionTestPassed = false;
+function formatEventLabel(event){
+  const labels={
+    'checkout_initiated':'Checkout Started',
+    'subscription_created':'Subscription Created',
+    'subscription_updated':'Subscription Updated',
+    'subscription_cancel_requested':'Cancellation Requested',
+    'subscription_cancelled':'Subscription Cancelled',
+    'subscription_reactivated':'Subscription Reactivated',
+    'payment_succeeded':'Payment Successful',
+    'payment_failed':'Payment Failed',
+    'upgrade_initiated':'Upgrade Started',
+    'downgrade_initiated':'Downgrade Started'
+  };
+  return labels[event]||event.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+}
 
-// Reset test state when any key field changes
-document.addEventListener('DOMContentLoaded', () => {
-  ['profileApiKey', 'profileSecretKey', 'profileType'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.addEventListener('input', () => {
-        connectionTestPassed = false;
-        const saveBtn = document.getElementById('saveProfileBtn');
-        const hint = document.getElementById('saveHint');
-        const result = document.getElementById('connectionTestResult');
-        if (saveBtn) { saveBtn.disabled = true; saveBtn.title = 'Test connection first'; }
-        if (hint) { hint.textContent = '⚠ You must test the connection before saving'; hint.classList.remove('hidden'); }
-        if (result) result.classList.add('hidden');
+async function selectPlan(planId){
+  if(!confirm(`Subscribe to ${planId.charAt(0).toUpperCase()+planId.slice(1)} plan?`))return;
+  await subscribe(planId);
+}
+
+async function subscribe(plan){
+  try{
+    showToast('Redirecting to checkout…','info');
+    const r=await apiCall('POST','/billing',{action:'create-checkout',planId:plan});
+    if(r.checkoutUrl)window.location.href=r.checkoutUrl;
+    else if(r.url)window.location.href=r.url;
+    else showToast('Could not create checkout session','error');
+  }catch(e){showToast(e.message,'error')}
+}
+
+async function openPortal(){
+  try{
+    const r=await apiCall('POST','/billing',{action:'create-portal'});
+    if(r.portalUrl)window.location.href=r.portalUrl;
+    else showToast('Could not open billing portal','error');
+  }catch(e){showToast(e.message,'error')}
+}
+
+async function cancelSub(){
+  if(!confirm('Cancel your subscription? You will lose live trading access at the end of your billing period.'))return;
+  try{
+    await apiCall('POST','/billing',{action:'cancel'});
+    showToast('Subscription cancelled. Access continues until period end.','success');
+    await loadBillingInfo();
+  }catch(e){showToast(e.message,'error')}
+}
+
+async function reactivateSub(){
+  if(!confirm('Reactivate your subscription?'))return;
+  try{
+    await apiCall('POST','/billing',{action:'reactivate'});
+    showToast('Subscription reactivated!','success');
+    await loadBillingInfo();
+  }catch(e){showToast(e.message,'error')}
+}
+
+// Fallback for old subscription rendering if billing endpoint fails
+function renderSubInfoFallback(sub){
+  if(!sub)return;
+  const dashboard=document.getElementById('billingCurrentPlan');
+  const active=['active','trialing'].includes(sub.status);
+  document.getElementById('billingPlanName').textContent=(sub.plan?(sub.plan.charAt(0).toUpperCase()+sub.plan.slice(1)):'Free')+' Plan';
+  const badge=document.getElementById('billingStatusBadge');
+  badge.textContent=sub.status||'none';
+  badge.className='billing-status-badge '+(sub.status||'none');
+  if(active)document.getElementById('liveBtn').style.opacity='1';
+}
+
+// Load billing info when subscription section is shown
+document.addEventListener('DOMContentLoaded',()=>{
+  setTimeout(()=>{
+    const subNav=document.querySelector('[data-section="subscription"]');
+    if(subNav){
+      subNav.addEventListener('click',()=>{
+        if(!billingData)loadBillingInfo();
       });
     }
-  });
+    // Also load on initial if subscription section
+    loadBillingInfo();
+  },500);
 });
 
-async function testConnectionFromDashboard() {
-  const type = document.getElementById('profileType').value;
-  const apiKey = document.getElementById('profileApiKey').value.trim();
-  const secretKey = document.getElementById('profileSecretKey').value.trim();
-  const alertEl = document.getElementById('profileFormAlert');
-  const btn = document.getElementById('testConnectionBtn');
-  const resultEl = document.getElementById('connectionTestResult');
-  const saveBtn = document.getElementById('saveProfileBtn');
-  const hint = document.getElementById('saveHint');
+// ═══════════════════════════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════════════════════════
+function renderSettings(){
+if(!userData)return;
+const setText=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=val};
+setText('settEmail',userData.email||'—');
+setText('settName',userData.displayName||'—');
+setText('settJoined',userData.metadata?.creationTime?formatDate(userData.metadata.creationTime):'—');
+setText('settMaxLive',myProfiles.filter(p=>p.type==='live').length+' of 5 used');
 
-  if (!apiKey) { alertEl.textContent = 'Enter API Key to test.'; alertEl.classList.remove('hidden'); return; }
-  if (!secretKey) { alertEl.textContent = 'Enter Secret Key to test.'; alertEl.classList.remove('hidden'); return; }
-  alertEl.classList.add('hidden');
+const liveProfile=myProfiles.find(p=>p.type==='live');
+const testnetProfile=myProfiles.find(p=>p.type==='testnet');
 
-  btn.disabled = true;
-  const origHTML = btn.innerHTML;
-  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;animation:spin 1s linear infinite"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Testing…';
-  connectionTestPassed = false;
+const liveKey=document.getElementById('settingsLiveKey');
+const liveSecret=document.getElementById('settingsLiveSecret');
+const testKey=document.getElementById('settingsTestnetKey');
+const testSecret=document.getElementById('settingsTestnetSecret');
 
-  try {
-    const data = await apiCall('POST', '/test-connection', { apiKey, secretKey, type });
+if(liveKey){liveKey.placeholder=liveProfile?.apiKeyMasked||'Enter Key';liveKey.value=''}
+if(liveSecret){liveSecret.placeholder=liveProfile?.hasSecretKey?'************':'Enter Secret';liveSecret.value=''}
+if(testKey){testKey.placeholder=testnetProfile?.apiKeyMasked||'Enter Key';testKey.value=''}
+if(testSecret){testSecret.placeholder=testnetProfile?.hasSecretKey?'************':'Enter Secret';testSecret.value=''}
 
-    if (data.success) {
-      connectionTestPassed = true;
-      resultEl.style.background = 'rgba(16,185,129,.12)';
-      resultEl.style.color = '#10b981';
-      resultEl.style.border = '1px solid rgba(16,185,129,.3)';
-      resultEl.innerHTML = `✅ <strong>Connection successful!</strong> Balance: ${parseFloat(data.balance).toFixed(2)} USDT | Available: ${parseFloat(data.availableBalance).toFixed(2)} USDT`;
-      resultEl.classList.remove('hidden');
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.title = ''; }
-      if (hint) hint.classList.add('hidden');
-      showToast('API connection verified!', 'success');
-    } else {
-      resultEl.style.background = 'rgba(239,68,68,.12)';
-      resultEl.style.color = '#ef4444';
-      resultEl.style.border = '1px solid rgba(239,68,68,.3)';
-      resultEl.innerHTML = `❌ <strong>Connection failed:</strong> ${data.error}`;
-      resultEl.classList.remove('hidden');
-      if (saveBtn) { saveBtn.disabled = true; }
-      if (hint) { hint.textContent = '❌ Fix the connection issues above before saving'; hint.classList.remove('hidden'); }
-    }
-  } catch (err) {
-    resultEl.style.background = 'rgba(239,68,68,.12)';
-    resultEl.style.color = '#ef4444';
-    resultEl.style.border = '1px solid rgba(239,68,68,.3)';
-    resultEl.innerHTML = `❌ <strong>Error:</strong> ${err.message}`;
-    resultEl.classList.remove('hidden');
-    if (saveBtn) { saveBtn.disabled = true; }
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = origHTML;
-  }
+const syncParts=[];
+if(liveProfile)syncParts.push('Live profile synced');
+if(testnetProfile)syncParts.push('Testnet profile synced');
+setText('extensionSyncStatus',syncParts.length?syncParts.join(' | '):'No API profile synced yet');
+setText('settingsLiveStatus',liveProfile?'Saved profile available. Enter keys to re-test connection.':'No saved live profile yet');
+setText('settingsTestnetStatus',testnetProfile?'Saved profile available. Enter keys to re-test connection.':'No saved testnet profile yet')}
+
+function openProfileModalByType(type){
+const existing=myProfiles.find(p=>p.type===type);
+if(existing){openProfileModal(existing.id);return}
+openProfileModal();
+const typeEl=document.getElementById('profType');
+const nameEl=document.getElementById('profName');
+if(typeEl)typeEl.value=type;
+if(nameEl&&!nameEl.value.trim())nameEl.value=type==='live'?'Binance Live':'Binance Testnet';
 }
 
-async function saveProfileFromDashboard() {
-  const name      = document.getElementById('profileName').value.trim();
-  const type      = document.getElementById('profileType').value;
-  const editId    = document.getElementById('editProfileId').value;
-  const apiKey    = document.getElementById('profileApiKey').value.trim();
-  const secretKey = document.getElementById('profileSecretKey').value.trim();
-  const alertEl   = document.getElementById('profileFormAlert');
-  const btn       = document.getElementById('saveProfileBtn');
+async function testSettingsConnection(type){
+const isLive=type==='live';
+const keyEl=document.getElementById(isLive?'settingsLiveKey':'settingsTestnetKey');
+const secretEl=document.getElementById(isLive?'settingsLiveSecret':'settingsTestnetSecret');
+const btn=document.getElementById(isLive?'testLiveBtn':'testTestnetBtn');
+const statusEl=document.getElementById(isLive?'settingsLiveStatus':'settingsTestnetStatus');
+const apiKey=(keyEl?.value||'').trim();
+const secretKey=(secretEl?.value||'').trim();
 
-  if (!name) { alertEl.textContent = 'Profile name is required.'; alertEl.classList.remove('hidden'); return; }
-  if (!apiKey)    { alertEl.textContent = 'API Key is required.'; alertEl.classList.remove('hidden'); return; }
-  if (!secretKey) { alertEl.textContent = 'Secret Key is required.'; alertEl.classList.remove('hidden'); return; }
-  if (!currentUser?.uid) { alertEl.textContent = 'User not logged in. Please refresh the page.'; alertEl.classList.remove('hidden'); return; }
-  
-  if (!connectionTestPassed) {
-    alertEl.textContent = 'You must test the connection before saving. Click "Test Connection" first.';
-    alertEl.classList.remove('hidden');
-    return;
-  }
-
-  btn.disabled = true;
-  const originalHTML = btn.innerHTML;
-  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;animation:spin 1s linear infinite"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Saving…';
-  alertEl.classList.add('hidden');
-
-  try {
-    if (editId) {
-      await apiCall('POST', '/profiles', { id: editId, name, type, apiKey, secretKey });
-    } else {
-      if (profilesData.length >= 5) throw new Error('Maximum 5 profiles reached. Delete one first.');
-      await apiCall('POST', '/profiles', { name, type, apiKey, secretKey });
-    }
-
-    connectionTestPassed = false;
-    showToast(editId ? 'Profile updated successfully!' : 'Profile created successfully!', 'success', 4000);
-    await loadProfiles();
-    navigate('profiles');
-    
-    document.getElementById('profileApiKey').value = '';
-    document.getElementById('profileSecretKey').value = '';
-  } catch (err) {
-    console.error('Save profile error:', err);
-    alertEl.textContent = err.message || 'Failed to save profile';
-    alertEl.classList.remove('hidden');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = originalHTML;
-  }
+if(!apiKey||!secretKey){
+showToast('Enter API Key and Secret to test connection','warning');
+if(statusEl){statusEl.textContent='Please enter both API key and secret key.';statusEl.style.color='var(--warning)'}
+return;
 }
 
-function renderOverviewProfiles() {
-  const el = document.getElementById('overviewProfiles');
-  if (!profilesData.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🔑</div><p>No profiles — add one from the extension</p></div>`;
-    return;
-  }
+if(btn){btn.disabled=true;btn.textContent='TESTING...'}
+if(statusEl){statusEl.textContent='Testing connection with Binance...';statusEl.style.color='var(--text-muted)'}
 
-  el.innerHTML = profilesData.slice(0, 3).map(p => `
-    <div class="profile-item" style="margin-bottom:8px">
-      <div class="profile-item-info">
-        <div class="profile-type-dot ${p.type}"></div>
-        <div>
-          <div class="profile-name" style="font-size:.82rem">${esc(p.name)}</div>
-          <div class="profile-meta">${p.type === 'testnet' ? '🟡 Testnet' : '🟢 Live'}</div>
-        </div>
-      </div>
-      <span class="badge ${p.type === 'live' ? 'badge-success' : 'badge-warning'}">${p.type}</span>
-    </div>`).join('') + (profilesData.length > 3 ? `<p class="text-sm text-muted mt-2">+${profilesData.length - 3} more</p>` : '');
+try{
+const r=await apiCall('POST','/test-connection',{apiKey,secretKey,type});
+if(r.success){
+showToast(`${type==='live'?'Live':'Testnet'} connection successful`,'success');
+if(statusEl){statusEl.textContent='Connected successfully. Credentials verified.';statusEl.style.color='var(--success)'}
+}else{
+showToast(r.error||'Connection failed','error');
+if(statusEl){statusEl.textContent=r.error||'Connection failed';statusEl.style.color='var(--danger)'}
+}
+}catch(e){
+showToast(e.message,'error');
+if(statusEl){statusEl.textContent=e.message;statusEl.style.color='var(--danger)'}
+}finally{
+if(btn){btn.disabled=false;btn.textContent='TEST & CONNECT'}
+}
 }
 
-function renderOverview() {
-  const user = currentUser;
-  document.getElementById('statMemberSince').textContent = user.metadata?.creationTime
-    ? new Date(user.metadata.creationTime).toLocaleDateString('en-US',{month:'short',year:'numeric'})
-    : '—';
-}
+// ═══════════════════════════════════════════════════════════════════════════
+// FEEDBACK / SUPPORT TICKETS
+// ═══════════════════════════════════════════════════════════════════════════
+let currentViewingTicket=null;
 
-async function deleteProfile(id) {
-  if (!confirm('Delete this profile? This will also remove any stored API keys from this browser.')) return;
-  try {
-    await apiCall('DELETE', `/profiles?id=${id}`);
-    // Remove locally stored keys
-    if (currentUser?.uid) removeProfileKeys(currentUser.uid, id);
-    showToast('Profile deleted', 'success');
-    loadProfiles();
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
+function showNewTicketForm(){document.getElementById('newTicketForm').classList.remove('hidden')}
+function hideNewTicketForm(){document.getElementById('newTicketForm').classList.add('hidden');document.getElementById('fbSubject').value='';document.getElementById('fbMessage').value=''}
 
-async function toggleProfileEnabled(id, enabled) {
-  try {
-    await apiCall('PATCH', '/profiles', { id, enabled });
-    // Update local data
-    const profile = profilesData.find(p => p.id === id);
-    if (profile) profile.enabled = enabled;
-    showToast(`Account ${enabled ? 'enabled' : 'disabled'}`, 'success');
-    renderProfiles();
-    renderOverviewProfiles();
-  } catch (err) {
-    showToast(err.message || 'Failed to toggle', 'error');
-    // Revert UI
-    loadProfiles();
-  }
-}
+function copyEmail(){
+const email=document.getElementById('supportEmail').textContent;
+navigator.clipboard.writeText(email).then(()=>showToast('Email copied!','success')).catch(()=>showToast('Failed to copy','error'))}
 
-// ── SUBSCRIPTION ──────────────────────────────────────────────────────────────
+async function submitFeedback(){
+const btn=document.getElementById('fbSubmitBtn');btn.disabled=true;btn.textContent='Submitting…';
+const type=document.getElementById('fbType').value;
+const subject=document.getElementById('fbSubject').value;
+const message=document.getElementById('fbMessage').value;
+if(!message.trim()){showToast('Please enter a message','warning');btn.disabled=false;btn.textContent='Submit Ticket';return}
+try{
+await apiCall('POST','/feedback',{type,subject,message,source:'dashboard'});
+showToast('Ticket submitted successfully!','success');
+hideNewTicketForm();
+loadMyFeedback()}
+catch(e){showToast(e.message,'error')}
+finally{btn.disabled=false;btn.textContent='Submit Ticket'}}
 
-async function subscribe(plan) {
-  try {
-    showToast('Opening checkout…', 'info');
-    const data = await apiCall('POST', '/create-checkout-session', {
-      plan: plan,
-      successUrl: window.location.origin + '/dashboard.html?subscribed=1&session_id={CHECKOUT_SESSION_ID}',
-      cancelUrl: window.location.href
-    });
-    if (data.url) window.location.href = data.url;
-    else showToast('Failed to create checkout session', 'error');
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
+async function loadMyFeedback(){
+try{
+const r=await apiCall('GET','/feedback');
+const tickets=r.tickets||[];
+const unread=r.unreadCount||0;
+// Update main badge
+const badge=document.getElementById('unreadTicketsBadge');
+if(unread>0){badge.textContent=`${unread} unread`;badge.style.display='inline-flex'}else{badge.style.display='none'}
+// Update nav badge
+const navBadge=document.getElementById('supportUnreadNav');
+if(navBadge){if(unread>0){navBadge.textContent=unread;navBadge.style.display='inline-flex'}else{navBadge.style.display='none'}}
+const c=document.getElementById('myFeedbackList');
+if(!tickets.length){c.innerHTML='<div class="empty-state"><p>No support tickets yet. Click "+ New Ticket" to submit one.</p></div>';return}
+c.innerHTML=tickets.map(t=>`<div class="ticket-item${t.userUnread?' unread':''}" onclick="viewTicket('${t.id}')">
+<div class="ticket-item-main">
+<div class="ticket-item-subject">${t.userUnread?'<span class="unread-dot"></span>':''}${esc(t.subject)}</div>
+<div class="ticket-item-preview">${esc(t.message.slice(0,80))}${t.message.length>80?'...':''}</div>
+</div>
+<div class="ticket-item-meta">
+<span class="badge ${getTypeBadgeClass(t.type)}">${getTypeLabel(t.type)}</span>
+<span class="badge ${getStatusBadgeClass(t.status)}">${t.status}</span>
+<span class="text-xs text-muted">${formatDateTime(t.updatedAt||t.createdAt)}</span>
+</div>
+</div>`).join('')}
+catch(e){document.getElementById('myFeedbackList').innerHTML='<div class="empty-state"><p class="text-danger">Failed to load tickets</p></div>'}}
 
-async function openBillingPortal() {
-  try {
-    const data = await apiCall('POST', '/create-portal-session', {
-      returnUrl: window.location.href
-    });
-    if (data.url) window.location.href = data.url;
-    else showToast('Billing portal not available in demo mode', 'warning');
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
+function getTypeBadgeClass(type){
+const m={support:'badge-primary',bug:'badge-danger',feature:'badge-warning',billing:'badge-success',feedback:'badge-muted'};
+return m[type]||'badge-muted'}
 
-async function cancelSubscription() {
-  if (!confirm('Cancel your subscription? It will remain active until the end of the billing period.')) return;
-  try {
-    await apiCall('POST', '/cancel-subscription', {});
-    showToast('Subscription cancelled', 'success');
-    loadSubscription();
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
+function getTypeLabel(type){
+const m={support:'💬 Support',bug:'🐛 Bug',feature:'💡 Feature',billing:'💳 Billing',feedback:'📝 Feedback'};
+return m[type]||type}
 
-// ── BINANCE TICKERS ───────────────────────────────────────────────────────────
+function getStatusBadgeClass(status){
+const m={open:'badge-warning','in-progress':'badge-primary',resolved:'badge-success',closed:'badge-muted'};
+return m[status]||'badge-muted'}
 
-async function loadTickers() {
-  const grid = document.getElementById('tickerGrid');
-  try {
-    const promises = BINANCE_TICKERS.map(sym =>
-      fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${sym}`)
-        .then(r => r.json())
-        .catch(() => null)
-    );
-    const results = await Promise.all(promises);
-    const valid = results.filter(Boolean);
+async function viewTicket(id){
+try{
+const r=await apiCall('GET',`/feedback?id=${id}`);
+const t=r.ticket;
+if(!t)return showToast('Ticket not found','error');
+currentViewingTicket=t;
+document.getElementById('ticketViewerSubject').textContent=t.subject;
+document.getElementById('ticketViewerType').textContent=getTypeLabel(t.type);
+document.getElementById('ticketViewerType').className='badge '+getTypeBadgeClass(t.type);
+document.getElementById('ticketViewerStatus').textContent=t.status;
+document.getElementById('ticketViewerStatus').className='badge '+getStatusBadgeClass(t.status);
+document.getElementById('ticketViewerDate').textContent=`Created: ${formatDateTime(t.createdAt)}`;
+// Build conversation
+const conv=document.getElementById('ticketConversation');
+let html=`<div class="ticket-message user-message">
+<div class="ticket-message-header"><strong>You</strong><span class="text-xs text-muted">${formatDateTime(t.createdAt)}</span></div>
+<div class="ticket-message-body">${esc(t.message)}</div>
+</div>`;
+(t.replies||[]).forEach(r=>{
+const isAdmin=r.from==='admin';
+html+=`<div class="ticket-message ${isAdmin?'admin-message':'user-message'}">
+<div class="ticket-message-header"><strong>${isAdmin?'Support Team':'You'}</strong><span class="text-xs text-muted">${formatDateTime(r.createdAt)}</span></div>
+<div class="ticket-message-body">${esc(r.message)}</div>
+</div>`});
+conv.innerHTML=html;
+conv.scrollTop=conv.scrollHeight;
+// Show/hide reply based on status
+const replyBox=document.getElementById('ticketReplyBox');
+if(t.status==='closed'){replyBox.innerHTML='<div class="text-center text-muted text-sm">This ticket is closed</div>'}
+else{replyBox.innerHTML=`<textarea class="form-control" id="ticketReplyInput" rows="2" placeholder="Type your reply..."></textarea><button class="btn btn-primary btn-sm" onclick="sendTicketReply()" id="ticketReplyBtn">Send Reply</button>`}
+openModal('ticketViewerModal');
+// Refresh list to clear unread
+loadMyFeedback()}catch(e){showToast(e.message,'error')}}
 
-    if (!valid.length) { grid.innerHTML = '<div class="empty-state"><p>Could not load prices. Check your internet connection.</p></div>'; return; }
+async function sendTicketReply(){
+if(!currentViewingTicket)return;
+const input=document.getElementById('ticketReplyInput');
+const btn=document.getElementById('ticketReplyBtn');
+const reply=input.value.trim();
+if(!reply){showToast('Enter a message','warning');return}
+btn.disabled=true;btn.textContent='Sending…';
+try{
+await apiCall('POST','/feedback',{id:currentViewingTicket.id,reply});
+showToast('Reply sent!','success');
+viewTicket(currentViewingTicket.id)}
+catch(e){showToast(e.message,'error');btn.disabled=false;btn.textContent='Send Reply'}}
 
-    grid.innerHTML = valid.map(t => {
-      const change = parseFloat(t.priceChangePercent);
-      const price  = parseFloat(t.lastPrice);
-      const cls    = change >= 0 ? 'up' : 'down';
-      const sign   = change >= 0 ? '+' : '';
-      const symbol = t.symbol.replace('USDT','');
+// Load tickets when section opened
+document.querySelector('[data-section="feedback"]')?.addEventListener('click',()=>{loadMyFeedback()});
 
-      return `
-        <div class="ticker-card">
-          <div class="ticker-symbol">${symbol}<span style="font-size:.68rem;color:var(--text-muted)">/USDT</span></div>
-          <div class="ticker-price">$${price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:price >= 1 ? 2 : 6})}</div>
-          <div class="ticker-change ${cls}">${sign}${change.toFixed(2)}%</div>
-          <div class="text-sm text-muted">Vol: $${shortNum(parseFloat(t.quoteVolume))}</div>
-        </div>`;
-    }).join('');
-
-    renderMarketSummary(valid);
-  } catch (err) {
-    grid.innerHTML = '<div class="empty-state"><p>Error loading market data.</p></div>';
-  }
-}
-
-function renderMarketSummary(tickers) {
-  const el = document.getElementById('marketSummary');
-  const gainers = tickers.filter(t => parseFloat(t.priceChangePercent) >= 0).length;
-  const losers  = tickers.length - gainers;
-  const totalVol = tickers.reduce((s, t) => s + parseFloat(t.quoteVolume || 0), 0);
-
-  el.innerHTML = `
-    <div class="flex justify-between text-sm"><span class="text-muted">Gainers</span><span class="text-success fw-600">${gainers}</span></div>
-    <div class="flex justify-between text-sm"><span class="text-muted">Losers</span><span class="text-danger fw-600">${losers}</span></div>
-    <div class="flex justify-between text-sm"><span class="text-muted">Total 24h Volume</span><span class="fw-600">$${shortNum(totalVol)}</span></div>
-    <div class="flex justify-between text-sm"><span class="text-muted">BTC Dominance</span><span class="fw-600" id="btcDominance">—</span></div>`;
-}
-
-function startBinanceTickers() {
-  loadTickers();
-  if (!tickerInterval) tickerInterval = setInterval(loadTickers, 10000);
-}
-
-function stopBinanceTickers() {
-  if (tickerInterval) { clearInterval(tickerInterval); tickerInterval = null; }
-}
-
-// ── SETTINGS ──────────────────────────────────────────────────────────────────
-
-async function saveProfile() {
-  const name = document.getElementById('settingName').value.trim();
-  if (!name) { showToast('Please enter a display name', 'error'); return; }
-  try {
-    await currentUser.updateProfile({ displayName: name });
-    showToast('Profile updated!', 'success');
-    updateUserUI(currentUser);
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
-
-async function changePassword() {
-  const pwd  = document.getElementById('settingNewPwd').value;
-  const conf = document.getElementById('settingConfirmPwd').value;
-  const alert = document.getElementById('pwdAlert');
-
-  if (pwd !== conf) { alert.className='alert alert-danger'; alert.textContent='Passwords do not match'; alert.style.display='flex'; return; }
-  if (pwd.length < 8) { alert.className='alert alert-danger'; alert.textContent='Password must be 8+ characters'; alert.style.display='flex'; return; }
-
-  try {
-    await currentUser.updatePassword(pwd);
-    alert.className='alert alert-success';
-    alert.textContent='Password updated!';
-    alert.style.display='flex';
-    document.getElementById('settingNewPwd').value = '';
-    document.getElementById('settingConfirmPwd').value = '';
-  } catch (err) {
-    alert.className='alert alert-danger';
-    alert.textContent = firebaseAuthError(err.code) || err.message;
-    alert.style.display='flex';
-  }
-}
-
-async function saveBackendUrl() {
-  const url = document.getElementById('settingBackendUrl').value.trim();
-  if (!url) return;
-  sessionStorage.removeItem('btep_web_firebase_config');
-  showToast('Backend URL saved', 'success');
-}
-
-async function testBackend() {
-  const el = document.getElementById('backendStatus');
-  el.style.display = 'flex';
-  el.className = 'alert alert-info';
-  el.textContent = 'Testing connection…';
-  try {
-    const res = await fetch('/api');
-    if (res.ok) {
-      el.className = 'alert alert-success';
-      el.textContent = '✓ Backend is reachable and running';
-    } else {
-      el.className = 'alert alert-danger';
-      el.textContent = `Backend returned status ${res.status}`;
-    }
-  } catch (err) {
-    el.className = 'alert alert-danger';
-    el.textContent = '✕ Cannot reach backend. Is the server running?';
-  }
-}
-
-function deleteAccount() {
-  document.getElementById('deleteAccountModal').classList.remove('hidden');
-}
-
-async function confirmDeleteAccount() {
-  const val = document.getElementById('deleteConfirmInput').value;
-  if (val !== 'DELETE') { showToast('Type DELETE to confirm', 'error'); return; }
-  try {
-    await currentUser.delete();
-    window.location.href = '/login.html';
-  } catch (err) {
-    showToast(firebaseAuthError(err.code) || err.message, 'error');
-    if (err.code === 'auth/requires-recent-login') {
-      showToast('Please sign out and sign back in, then try again', 'warning');
-    }
-  }
-}
-
-// ── URL PARAMS ────────────────────────────────────────────────────────────────
-
-window.addEventListener('load', () => {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('subscribed') === '1') {
-    showToast('🎉 Subscription activated! Welcome aboard.', 'success', 5000);
-
-    // Also handle session_id if Stripe passed it – trigger backend processing
-    const sessionId = params.get('session_id');
-    if (sessionId) {
-      // Fire-and-forget: let backend process the checkout and update Firestore
-      fetch(`/api/payment-success?session_id=${encodeURIComponent(sessionId)}`)
-        .catch(() => {});
-    }
-
-    window.history.replaceState({}, '', '/dashboard.html');
-
-    // Re-fetch subscription with retry (webhook may arrive slightly after redirect)
-    let attempts = 0;
-    const pollSub = async () => {
-      attempts++;
-      try {
-        const data = await loadSubscription();
-        if (data && ['active', 'trialing'].includes(data.status)) return; // done
-      } catch (_) {}
-      if (attempts < 6) setTimeout(pollSub, 2000); // retry every 2s up to ~12s
-    };
-    setTimeout(pollSub, 1500); // first attempt after 1.5s
-  }
-});
-
-// ── UTILS ────────────────────────────────────────────────────────────────────
-
-function esc(s) {
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function shortNum(n) {
-  if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
-  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
-  if (n >= 1e3) return (n/1e3).toFixed(1) + 'K';
-  return n.toFixed(0);
-}
+// ═══════════════════════════════════════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════════════════════════════════════
+function openModal(id){document.getElementById(id).classList.remove('hidden')}
+function closeModal(id){document.getElementById(id).classList.add('hidden')}
+document.querySelectorAll('.modal-overlay').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m)m.classList.add('hidden')})});

@@ -2,8 +2,8 @@
   "version": 2,
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/all" },
-    { "source": "/", "destination": "/public/login.html" },
-    { "source": "/(login|register|dashboard|admin).html", "destination": "/public/$1.html" },
+    { "source": "/", "destination": "/public/index.html" },
+    { "source": "/(login|register|dashboard|admin|admin-login|help).html", "destination": "/public/$1.html" },
     { "source": "/(css|js)/(.*)", "destination": "/public/$1/$2" }
   ],
   "headers": [
@@ -13,7 +13,21 @@
         { "key": "Access-Control-Allow-Credentials", "value": "true" },
         { "key": "Access-Control-Allow-Origin", "value": "*" },
         { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS,DELETE,PUT" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, stripe-signature" }
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, stripe-signature" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-XSS-Protection", "value": "1; mode=block" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+      ]
+    },
+    {
+      "source": "/(.*).html",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-XSS-Protection", "value": "1; mode=block" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), camera=()" }
       ]
     }
   ]

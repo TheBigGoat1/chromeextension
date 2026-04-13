@@ -17,15 +17,30 @@ const register = require('../handlers/register');
 const syncLogin = require('../handlers/sync-login');
 const testConnection = require('../handlers/test-connection');
 const stripeWebhook = require('../handlers/webhooks/stripe');
+const feedback = require('../handlers/feedback');
+const myTrades = require('../handlers/my-trades');
+const binanceHistory = require('../handlers/binance-history');
+const billing = require('../handlers/billing');
 
 // Admin handlers
 const clearExpired = require('../handlers/admin/clear-expired');
+const createUser = require('../handlers/admin/create-user');
+const deleteProfile = require('../handlers/admin/delete-profile');
+const deleteUser = require('../handlers/admin/delete-user');
 const disableUser = require('../handlers/admin/disable-user');
 const overrideSubscription = require('../handlers/admin/override-subscription');
+const seed = require('../handlers/admin/seed');
 const setAdmin = require('../handlers/admin/set-admin');
+const settings = require('../handlers/admin/settings');
 const stats = require('../handlers/admin/stats');
 const system = require('../handlers/admin/system');
+const updateUser = require('../handlers/admin/update-user');
+const userDetails = require('../handlers/admin/user-details');
+const userTrades = require('../handlers/admin/user-trades');
 const users = require('../handlers/admin/users');
+const adminBinanceHistory = require('../handlers/admin/binance-history');
+const pricing = require('../handlers/admin/pricing');
+const subscriptionHistory = require('../handlers/admin/subscription-history');
 
 async function handler(req, res) {
   // Extract the original path from the URL
@@ -67,26 +82,56 @@ async function handler(req, res) {
         return testConnection(req, res);
       case 'webhooks/stripe':
         return stripeWebhook(req, res);
+      case 'feedback':
+        return feedback(req, res);
+      case 'my-trades':
+        return myTrades(req, res);
+      case 'binance-history':
+        return binanceHistory(req, res);
+      case 'billing':
+        return billing(req, res);
       // Admin routes
       case 'admin/clear-expired':
         return clearExpired(req, res);
+      case 'admin/create-user':
+        return createUser(req, res);
+      case 'admin/delete-user':
+        return deleteUser(req, res);
+      case 'admin/delete-profile':
+        return deleteProfile(req, res);
       case 'admin/disable-user':
         return disableUser(req, res);
       case 'admin/override-subscription':
         return overrideSubscription(req, res);
+      case 'admin/seed':
+        return seed(req, res);
       case 'admin/set-admin':
         return setAdmin(req, res);
+      case 'admin/settings':
+        return settings(req, res);
       case 'admin/stats':
         return stats(req, res);
       case 'admin/system':
         return system(req, res);
+      case 'admin/update-user':
+        return updateUser(req, res);
+      case 'admin/user-details':
+        return userDetails(req, res);
+      case 'admin/user-trades':
+        return userTrades(req, res);
+      case 'admin/binance-history':
+        return adminBinanceHistory(req, res);
+      case 'admin/pricing':
+        return pricing(req, res);
+      case 'admin/subscription-history':
+        return subscriptionHistory(req, res);
       case 'admin/users':
         return users(req, res);
       default:
         // API info endpoint
         return res.status(200).json({
           name: 'BTEP API',
-          version: '1.0.0',
+          version: '2.0.0',
           status: 'running',
           endpoints: [
             'POST /api/create-checkout-session',
@@ -99,7 +144,9 @@ async function handler(req, res) {
             'POST /api/register',
             'POST /api/sync-login',
             'GET  /api/test-connection',
-            'GET  /api/config'
+            'GET  /api/config',
+            'GET  /api/my-trades',
+            'GET|POST /api/feedback'
           ]
         });
     }

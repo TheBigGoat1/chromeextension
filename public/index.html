@@ -1,11 +1,26 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=/login.html">
-  <title>BTEP — Redirecting...</title>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Profie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/css/styles.css"/>
+<style>body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg-base)}</style>
 </head>
 <body>
-  <script>window.location.replace('/login.html');</script>
+<div style="text-align:center">
+<svg width="48" height="48" viewBox="0 0 36 36" fill="none" style="margin-bottom:12px"><rect width="36" height="36" rx="9" fill="#131E2E"/><path d="M18 4L30 10v8.5c0 6.2-5 12-12 13.5C11 30.5 6 24.7 6 18.5V10L18 4z" fill="#1F3048" stroke="#CCCFD4" stroke-width="0.8"/><rect x="10.5" y="21" width="2.5" height="5.5" rx="0.7" fill="#5C86A3"/><rect x="14.5" y="17.5" width="2.5" height="9" rx="0.7" fill="#5C86A3"/><rect x="18.5" y="13.5" width="2.5" height="13" rx="0.7" fill="#5C86A3"/><rect x="22.5" y="19" width="2.5" height="7.5" rx="0.7" fill="#5C86A3" opacity="0.7"/></svg>
+<h1 style="font-size:1.3rem;margin:0 0 4px">Profie</h1>
+<p class="text-sm text-muted" style="margin:0 0 16px">Professional Trade Execution</p>
+<div class="spinner" style="margin:0 auto"></div>
+<p class="text-xs text-muted" style="margin-top:8px">Redirecting…</p>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+(async()=>{try{await initFirebase();firebase.auth().onAuthStateChanged(async u=>{if(!u){window.location.href='/login.html';return}
+try{const t=await u.getIdTokenResult(true);window.location.href=t.claims.admin?'/admin.html':'/dashboard.html'}catch(_){window.location.href='/dashboard.html'}})}catch(e){window.location.href='/login.html'}})();
+</script>
 </body>
 </html>

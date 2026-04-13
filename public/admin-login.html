@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Admin Login — Profie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/css/styles.css"/>
+<style>body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg-base)}.auth-card{width:100%;max-width:360px;padding:32px 28px}</style>
+</head>
+<body>
+<div class="card auth-card">
+<div style="text-align:center;margin-bottom:20px">
+<svg width="40" height="40" viewBox="0 0 36 36" fill="none" style="margin:0 auto 8px"><rect width="36" height="36" rx="9" fill="#131E2E"/><path d="M18 4L30 10v8.5c0 6.2-5 12-12 13.5C11 30.5 6 24.7 6 18.5V10L18 4z" fill="#1F3048" stroke="#CCCFD4" stroke-width="0.8"/><rect x="10.5" y="21" width="2.5" height="5.5" rx="0.7" fill="#5C86A3"/><rect x="14.5" y="17.5" width="2.5" height="9" rx="0.7" fill="#5C86A3"/><rect x="18.5" y="13.5" width="2.5" height="13" rx="0.7" fill="#5C86A3"/><rect x="22.5" y="19" width="2.5" height="7.5" rx="0.7" fill="#5C86A3" opacity="0.7"/></svg>
+<h2 style="font-size:1.1rem;margin:0">Admin Login</h2>
+<p class="text-sm text-muted">Profie Administration</p>
+</div>
+<div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="email" placeholder="admin@example.com" autofocus/></div>
+<div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="password" placeholder="••••••••"/></div>
+<div id="loginAlert" class="alert" style="display:none"></div>
+<button class="btn btn-primary" style="width:100%;margin-top:6px" onclick="doAdminLogin()" id="loginBtn">Sign In as Admin</button>
+<div style="text-align:center;margin-top:12px"><a href="/login.html" class="text-sm" style="color:var(--primary)">User login</a></div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="/js/auth.js"></script>
+<script>
+(async()=>{try{await initFirebase();const u=firebase.auth().currentUser;if(u){const t=await u.getIdTokenResult(true);if(t.claims.admin)window.location.href='/admin.html'}}catch(e){}})();
+async function doAdminLogin(){const btn=document.getElementById('loginBtn');btn.disabled=true;btn.textContent='Signing in…';const al=document.getElementById('loginAlert');al.style.display='none';try{await initFirebase();const cred=await firebase.auth().signInWithEmailAndPassword(document.getElementById('email').value.trim(),document.getElementById('password').value);const t=await cred.user.getIdTokenResult(true);if(!t.claims.admin){al.textContent='This account does not have admin access.';al.className='alert alert-danger';al.style.display='block';await firebase.auth().signOut();btn.disabled=false;btn.textContent='Sign In as Admin';return}
+try{await apiCall('POST','/sync-login',{email:cred.user.email})}catch(_){}
+window.location.href='/admin.html'}catch(e){al.textContent=firebaseAuthError(e.code);al.className='alert alert-danger';al.style.display='block';btn.disabled=false;btn.textContent='Sign In as Admin'}}
+document.getElementById('password').addEventListener('keydown',e=>{if(e.key==='Enter')doAdminLogin()});
+</script>
+</body>
+</html>

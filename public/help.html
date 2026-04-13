@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Help — Profie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/css/styles.css"/>
+<style>body{background:var(--bg-base);padding:24px}.help-container{max-width:680px;margin:0 auto}</style>
+</head>
+<body>
+<div class="help-container">
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+<svg width="32" height="32" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="9" fill="#131E2E"/><path d="M18 4L30 10v8.5c0 6.2-5 12-12 13.5C11 30.5 6 24.7 6 18.5V10L18 4z" fill="#1F3048" stroke="#CCCFD4" stroke-width="0.8"/><rect x="10.5" y="21" width="2.5" height="5.5" rx="0.7" fill="#5C86A3"/><rect x="14.5" y="17.5" width="2.5" height="9" rx="0.7" fill="#5C86A3"/><rect x="18.5" y="13.5" width="2.5" height="13" rx="0.7" fill="#5C86A3"/><rect x="22.5" y="19" width="2.5" height="7.5" rx="0.7" fill="#5C86A3" opacity="0.7"/></svg>
+<div><h1 style="font-size:1.1rem;margin:0">Profie — Help Center</h1><p class="text-sm text-muted" style="margin:0">Setup guide &amp; FAQ</p></div>
+<a href="/dashboard.html" class="btn btn-secondary btn-sm" style="margin-left:auto">Dashboard</a>
+</div>
+
+<div class="card mb-2"><div class="card-title mb-1">Getting Started</div>
+<ol style="padding-left:18px;margin:0;display:flex;flex-direction:column;gap:6px" class="text-sm text-muted">
+<li><strong>Create an account</strong> — <a href="/register.html" style="color:var(--primary)">Register here</a> with your email and password.</li>
+<li><strong>Install the extension</strong> — Add the Profie Chrome Extension from the Chrome Web Store or load it as an unpacked extension.</li>
+<li><strong>Login in the extension</strong> — Use the same email/password. Your profiles sync automatically.</li>
+<li><strong>Create an API Profile</strong> — Go to <a href="/dashboard.html" style="color:var(--primary)">Dashboard</a> → API Profiles → Add Profile. Enter your Binance API key &amp; secret.</li>
+<li><strong>Start trading</strong> — Open the extension, select your profile, configure settings, and execute trades!</li>
+</ol></div>
+
+<div class="card mb-2"><div class="card-title mb-1">API Profile Types</div>
+<p class="text-sm text-muted"><strong>Testnet:</strong> Paper trading on Binance testnet. No real money. Get testnet keys from <a href="https://testnet.binancefuture.com" target="_blank" rel="noopener" style="color:var(--primary)">testnet.binancefuture.com</a>.</p>
+<p class="text-sm text-muted"><strong>Live:</strong> Real money trading. Requires an active Pro or Premium subscription. Get API keys from your <a href="https://www.binance.com/en/my/settings/api-management" target="_blank" rel="noopener" style="color:var(--primary)">Binance API Management</a>.</p>
+</div>
+
+<div class="card mb-2"><div class="card-title mb-1">Subscription Plans</div>
+<div class="table-wrap"><table>
+<thead><tr><th>Feature</th><th>Free</th><th>Pro ($29/mo)</th><th>Premium ($79/mo)</th></tr></thead>
+<tbody>
+<tr><td class="text-sm">Paper Trading</td><td class="text-sm text-success">✓</td><td class="text-sm text-success">✓</td><td class="text-sm text-success">✓</td></tr>
+<tr><td class="text-sm">Live Accounts</td><td class="text-sm text-muted">0</td><td class="text-sm">1</td><td class="text-sm">5</td></tr>
+<tr><td class="text-sm">Copy Trading</td><td class="text-sm text-muted">✕</td><td class="text-sm text-muted">✕</td><td class="text-sm text-success">✓ (up to 5)</td></tr>
+<tr><td class="text-sm">Trade History</td><td class="text-sm text-success">✓</td><td class="text-sm text-success">✓</td><td class="text-sm text-success">✓</td></tr>
+<tr><td class="text-sm">Support</td><td class="text-sm text-muted">Community</td><td class="text-sm">Email</td><td class="text-sm">Priority</td></tr>
+</tbody></table></div></div>
+
+<div class="card mb-2"><div class="card-title mb-1">Trading Modes</div>
+<p class="text-sm text-muted"><strong>Paper:</strong> All trades go through Binance Testnet. Safe to test strategies. Toggle in the top bar.</p>
+<p class="text-sm text-muted"><strong>Live:</strong> Trades use real funds via your Binance account. Requires subscription + live API profile.</p>
+</div>
+
+<div class="card mb-2"><div class="card-title mb-1">Copy Trading (Premium)</div>
+<p class="text-sm text-muted">Replicate trades from your primary API profile to up to 5 additional profiles simultaneously. All profiles must be enabled and have valid API keys configured.</p>
+</div>
+
+<div class="card mb-2"><div class="card-title mb-1">API Key Security</div>
+<p class="text-sm text-muted">All API keys are encrypted with AES-256-GCM before storage. Keys are never displayed in full after saving — only masked versions are shown. We recommend enabling IP restrictions and disabling withdrawal permissions on your Binance API keys.</p>
+</div>
+
+<div class="card mb-2"><div class="card-title mb-1">Failed Payments</div>
+<p class="text-sm text-muted">If a payment fails, your subscription enters a grace period. You'll receive an email notification. If payment is not resolved, your plan downgrades to Free mode (paper-only). Update your payment method in the <a href="/dashboard.html" style="color:var(--primary)">Stripe Customer Portal</a>.</p>
+</div>
+
+<div class="card"><div class="card-title mb-1">Contact Support</div>
+<p class="text-sm text-muted">Email: <strong>support@profie.app</strong><br/>Use the <a href="/dashboard.html" style="color:var(--primary)">Feedback</a> section in your dashboard to submit bug reports, feature requests, or support tickets.</p>
+</div>
+</div>
+</body>
+</html>

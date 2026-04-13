@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const express = require('express');
 const path    = require('path');
 const rawBodyMiddleware = require('raw-body');
@@ -20,13 +20,27 @@ const profiles = require('./handlers/profiles');
 const testConnection = require('./handlers/test-connection');
 const config = require('./handlers/config');
 // Admin
-const adminStats    = require('./handlers/admin/stats');
-const adminUsers    = require('./handlers/admin/users');
-const adminSetAdmin = require('./handlers/admin/set-admin');
-const adminOverride = require('./handlers/admin/override-subscription');
-const adminDisable  = require('./handlers/admin/disable-user');
-const adminSystem   = require('./handlers/admin/system');
-const adminClearExp = require('./handlers/admin/clear-expired');
+const adminStats      = require('./handlers/admin/stats');
+const adminUsers      = require('./handlers/admin/users');
+const adminSetAdmin   = require('./handlers/admin/set-admin');
+const adminOverride   = require('./handlers/admin/override-subscription');
+const adminDisable    = require('./handlers/admin/disable-user');
+const adminSystem     = require('./handlers/admin/system');
+const adminClearExp   = require('./handlers/admin/clear-expired');
+const adminSeed       = require('./handlers/admin/seed');
+const adminCreateUser = require('./handlers/admin/create-user');
+const adminDeleteUser = require('./handlers/admin/delete-user');
+const adminUpdateUser = require('./handlers/admin/update-user');
+const adminUserDetail = require('./handlers/admin/user-details');
+const adminUserTrades = require('./handlers/admin/user-trades');
+const adminSettings   = require('./handlers/admin/settings');
+const adminDeleteProfile = require('./handlers/admin/delete-profile');
+const adminPricing = require('./handlers/admin/pricing');
+const adminSubHistory = require('./handlers/admin/subscription-history');
+const binanceHistory = require('./handlers/binance-history');
+const adminBinanceHistory = require('./handlers/admin/binance-history');
+const feedback = require('./handlers/feedback');
+const billing = require('./handlers/billing');
 
 // Serve built web UI from public/
 app.use(express.static(path.join(__dirname, 'public')));
@@ -62,6 +76,31 @@ app.post('/api/admin/override-subscription', adminOverride);
 app.post('/api/admin/disable-user', adminDisable);
 app.get('/api/admin/system', adminSystem);
 app.post('/api/admin/clear-expired', adminClearExp);
+app.post('/api/admin/seed', adminSeed);
+app.post('/api/admin/create-user', adminCreateUser);
+app.post('/api/admin/delete-user', adminDeleteUser);
+app.post('/api/admin/update-user', adminUpdateUser);
+app.get('/api/admin/user-details', adminUserDetail);
+app.get('/api/admin/user-trades', adminUserTrades);
+app.post('/api/admin/user-trades', adminUserTrades);
+app.get('/api/admin/settings', adminSettings);
+app.post('/api/admin/settings', adminSettings);
+app.delete('/api/admin/delete-profile', adminDeleteProfile);
+app.get('/api/admin/pricing', adminPricing);
+app.post('/api/admin/pricing', adminPricing);
+app.get('/api/admin/subscription-history', adminSubHistory);
+
+// Billing
+app.get('/api/billing', billing);
+app.post('/api/billing', billing);
+
+// Binance History
+app.post('/api/binance-history', binanceHistory);
+app.post('/api/admin/binance-history', adminBinanceHistory);
+
+// Feedback / Support
+app.get('/api/feedback', feedback);
+app.post('/api/feedback', feedback);
 
 // Redirect root → login
 app.get('/', (req, res) => res.redirect('/login.html'));
