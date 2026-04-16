@@ -348,39 +348,70 @@ c.innerHTML=`<div class="table-wrap"><table><thead><tr>
 // ═══════════════════════════════════════════════════════════════════════════
 let billingData=null;
 let subData=null;
+const BILLING_REQUEST_TIMEOUT_MS=4500;
+const BILLING_PLANS_CACHE_KEY='billing_plans_cache_v1';
+
+function getCachedBillingPlans(){
+  try{
+    const raw=localStorage.getItem(BILLING_PLANS_CACHE_KEY);
+    if(!raw)return null;
+    const parsed=JSON.parse(raw);
+    return Array.isArray(parsed)?parsed:null;
+  }catch(_){
+    return null;
+  }
+}
+
+function cacheBillingPlans(plans){
+  try{
+    if(Array.isArray(plans)&&plans.length){
+      localStorage.setItem(BILLING_PLANS_CACHE_KEY,JSON.stringify(plans));
+    }
+  }catch(_){
+    // Ignore storage errors (private mode/quota)
+  }
+}
 
 async function loadBillingInfo(){
+  // Render immediate fallback content so this section never looks empty while loading.
+  renderFallbackPlans(getCachedBillingPlans());
+  renderFallbackHistory('Loading billing history...');
   try{
-    const r=await apiCall('GET','/billing');
+    const timeoutPromise=new Promise((_,reject)=>{
+      setTimeout(()=>reject(new Error('Billing request timed out')),BILLING_REQUEST_TIMEOUT_MS);
+    });
+    const r=await Promise.race([apiCall('GET','/billing'),timeoutPromise]);
     billingData=r;
+    cacheBillingPlans(r?.availablePlans||[]);
     renderBillingDashboard();
   }catch(e){
     console.error('Load billing error:',e);
     // Show fallback plans and empty history
-    renderFallbackPlans();
-    renderFallbackHistory();
+    renderFallbackPlans(getCachedBillingPlans());
+    renderFallbackHistory('Billing history is currently unavailable');
   }
 }
 
-function renderFallbackPlans(){
+function renderFallbackPlans(cachedPlans=null){
   const grid=document.getElementById('billingPlansGrid');
   if(!grid)return;
-  // Show default plans
+  // Prefer cached server plans (includes admin-updated pricing), otherwise use defaults.
   const defaultPlans=[
     {id:'pro',name:'Pro',price:29,features:['1 Live Trading Account','Real-time Position Monitoring','Basic Analytics','Email Support']},
     {id:'premium',name:'Premium',price:79,features:['5 Live Trading Accounts','Real-time Position Monitoring','Advanced Analytics & Reports','Priority Support','API Access']}
   ];
-  grid.innerHTML=defaultPlans.map(p=>`<div class="billing-plan-option" onclick="selectPlan('${p.id}')" style="cursor:pointer">
+  const plans=(Array.isArray(cachedPlans)&&cachedPlans.length)?cachedPlans:defaultPlans;
+  grid.innerHTML=plans.map(p=>`<div class="billing-plan-option" onclick="selectPlan('${p.id}')" style="cursor:pointer">
     <div class="plan-name">${p.name}</div>
     <div class="plan-price">$${p.price}<span class="text-sm text-muted">/mo</span></div>
-    <div class="plan-features">${p.features.slice(0,3).join(' • ')}</div>
+    <div class="plan-features">${(p.features||[]).slice(0,3).join(' • ')}</div>
     <button class="btn btn-primary btn-sm w-full mt-2" onclick="event.stopPropagation();selectPlan('${p.id}')">Subscribe</button>
   </div>`).join('');
 }
 
-function renderFallbackHistory(){
+function renderFallbackHistory(message='No billing history yet'){
   const container=document.getElementById('billingHistoryList');
-  if(container)container.innerHTML='<div class="empty-state"><p class="text-sm text-muted">No billing history yet</p></div>';
+  if(container)container.innerHTML=`<div class="empty-state"><p class="text-sm text-muted">${esc(message)}</p></div>`;
 }
 
 function renderBillingDashboard(){
