@@ -5,6 +5,7 @@
   "main": "api/index.js",
   "scripts": {
     "dev": "node dev-server.js",
+    "build": "echo 'No build step required'",
     "deploy": "vercel --prod"
   },
   "dependencies": {
