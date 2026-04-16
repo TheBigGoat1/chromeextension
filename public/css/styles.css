@@ -67,6 +67,17 @@ a{color:var(--primary);text-decoration:none;transition:color var(--transition)}a
 .topbar-icon-btn{width:34px;height:34px;border-radius:var(--radius);background:transparent;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary);transition:all var(--transition)}
 .topbar-icon-btn:hover{background:var(--bg-card-hover);color:var(--text-primary)}
 .topbar-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#5C86A3,#4a7090);display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:var(--primary-text);cursor:pointer;border:2px solid var(--border-light)}
+/* Avatar Dropdown */
+.topbar-avatar-wrapper{position:relative}
+.avatar-dropdown{position:absolute;top:calc(100% + 8px);right:0;min-width:200px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 8px 24px rgba(0,0,0,.25);opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .2s ease;z-index:1000}
+.avatar-dropdown.show{opacity:1;visibility:visible;transform:translateY(0)}
+.avatar-dropdown-header{padding:12px 14px;border-bottom:1px solid var(--border)}
+.avatar-dropdown-name{font-size:.85rem;font-weight:600;color:var(--text-primary)}
+.avatar-dropdown-email{font-size:.72rem;color:var(--text-muted);margin-top:2px;word-break:break-all}
+.avatar-dropdown-divider{height:1px;background:var(--border);margin:0}
+.avatar-dropdown-item{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;background:none;border:none;color:var(--text-secondary);font-size:.82rem;cursor:pointer;transition:all var(--transition)}
+.avatar-dropdown-item:hover{background:var(--bg-card-hover);color:var(--danger)}
+.avatar-dropdown-item svg{flex-shrink:0}
 .main-content{background:var(--bg-base);overflow-y:auto;height:calc(100vh - var(--topbar-height));padding:20px 24px}
 .section{display:none}.section.active{display:block}
 /* Cards */
@@ -230,6 +241,7 @@ tbody td{padding:10px 14px;color:var(--text-primary);vertical-align:middle}
 .profile-card-api{font-size:.75rem;color:var(--text-muted);font-family:monospace;padding:8px 10px;background:var(--bg-input);border-radius:var(--radius-sm);margin-bottom:12px}
 .profile-card-actions{display:flex;gap:6px;flex-wrap:wrap}
 .profile-card-actions .btn{flex:1;min-width:60px;justify-content:center}
+.history-profile-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:var(--primary)}
 /* Trade History Viewer */
 .trades-profile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .trades-profile-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;transition:all var(--transition)}
@@ -418,3 +430,37 @@ tbody td{padding:10px 14px;color:var(--text-primary);vertical-align:middle}
 @media(max-width:900px){.settings-shell{grid-template-columns:1fr}.settings-menu{flex-direction:row;flex-wrap:wrap}.settings-nav-item{font-size:.78rem;padding:9px 11px}}
 @media(max-width:760px){.settings-connection-grid{grid-template-columns:1fr}.settings-advanced-card h3{font-size:.95rem}.settings-account-grid{grid-template-columns:1fr}.settings-api-input{font-size:.8rem;letter-spacing:.02em}.settings-api-input::placeholder{font-size:.8rem}}
 @media(max-width:600px){.main-content{padding:10px}.auth-card{padding:20px 14px}.plan-grid,.stats-grid{grid-template-columns:1fr 1fr}.profile-grid{grid-template-columns:1fr}.pricing-plans-grid{grid-template-columns:1fr}}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SYNC HISTORY VIEWER
+   ═══════════════════════════════════════════════════════════════════════════ */
+.sync-summary-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.sync-summary-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;transition:all var(--transition)}
+.sync-summary-card:hover{border-color:var(--primary);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.sync-summary-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.sync-summary-market{font-weight:600;font-size:.82rem;color:var(--primary);text-transform:uppercase;letter-spacing:.04em}
+.sync-summary-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.sync-stat{display:flex;flex-direction:column;align-items:center;padding:8px 4px;background:var(--bg-primary);border-radius:6px}
+.sync-stat-value{font-size:1.1rem;font-weight:700;color:var(--text-primary)}
+.sync-stat-label{font-size:.65rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.sync-summary-footer{display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border)}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LEADERBOARD
+   ═══════════════════════════════════════════════════════════════════════════ */
+/* Leaderboard table */
+.leaderboard-rank{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.82rem}
+.leaderboard-rank.rank-1{background:linear-gradient(135deg,#FFD700,#FFA500);color:#1a1a1a}
+.leaderboard-rank.rank-2{background:linear-gradient(135deg,#C0C0C0,#A8A8A8);color:#1a1a1a}
+.leaderboard-rank.rank-3{background:linear-gradient(135deg,#CD7F32,#B8860B);color:#fff}
+.leaderboard-rank.rank-other{background:var(--bg-primary);color:var(--text-muted)}
+
+.win-rate-cell{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.win-rate-bar{width:60px;height:5px;background:var(--bg-primary);border-radius:3px;overflow:hidden}
+.win-rate-fill{height:100%;border-radius:3px;transition:width .3s ease}
+
+.symbol-tags{display:flex;gap:4px;flex-wrap:wrap}
+.symbol-tag{font-size:.65rem;padding:2px 6px;background:var(--bg-primary);border:1px solid var(--border);border-radius:4px;color:var(--text-muted);font-family:monospace;white-space:nowrap}
+
+.fw-600{font-weight:600}
+.text-warning{color:var(--warning)}

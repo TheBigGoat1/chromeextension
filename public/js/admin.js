@@ -6,9 +6,34 @@ let currentUserDetailUid=null, currentUserDetailTab='info';
 const PAGE_SIZE=20; let usersPage=1;
 
 // ── Init ─────────────────────────────────────────────────────────────────────
-(async()=>{try{await initFirebase();const u=await requireAdmin();if(!u)return;document.getElementById('adminName').textContent=u.displayName||u.email.split('@')[0];document.getElementById('adminAvatar').textContent=avatarInitials(u.displayName,u.email);initNav();await loadAllData();document.getElementById('pageLoader').style.display='none'}catch(e){document.getElementById('pageLoader').innerHTML=`<div class="empty-state"><p style="color:var(--danger)">${esc(e.message)}</p><a href="/login.html" class="btn btn-primary btn-sm mt-2">Login</a></div>`}})();
+(async()=>{try{await initFirebase();const u=await requireAdmin();if(!u)return;monitorSession();const adminNameEl=document.getElementById('adminName');if(adminNameEl)adminNameEl.textContent=u.displayName||u.email.split('@')[0];const adminAvatarEl=document.getElementById('adminAvatar');if(adminAvatarEl)adminAvatarEl.textContent=avatarInitials(u.displayName,u.email);updateDropdownUserInfo(u);initNav();await loadAllData();document.getElementById('pageLoader').style.display='none'}catch(e){document.getElementById('pageLoader').innerHTML=`<div class="empty-state"><p style="color:var(--danger)">${esc(e.message)}</p><a href="/login.html" class="btn btn-primary btn-sm mt-2">Login</a></div>`}})();
 
-function initNav(){document.querySelectorAll('.nav-item[data-section]').forEach(n=>{n.addEventListener('click',()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));n.classList.add('active');const s=n.dataset.section;document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));const el=document.getElementById('section-'+s);if(el)el.classList.add('active');document.getElementById('topbarTitle').textContent=n.textContent.trim()})})}
+function initNav(){
+  // Navigate to section function
+  function navigateToSection(sectionName, updateHash=true){
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    const navItem=document.querySelector(`.nav-item[data-section="${sectionName}"]`);
+    if(navItem)navItem.classList.add('active');
+    document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+    const el=document.getElementById('section-'+sectionName);
+    if(el)el.classList.add('active');
+    const tt=document.getElementById('topbarTitle');
+    if(tt&&navItem)tt.textContent=navItem.textContent.trim();
+    if(updateHash)window.location.hash=sectionName;
+  }
+  // Click handlers
+  document.querySelectorAll('.nav-item[data-section]').forEach(n=>{
+    n.addEventListener('click',()=>navigateToSection(n.dataset.section));
+  });
+  // Restore section from hash on load
+  const hash=window.location.hash.replace('#','');
+  if(hash){const validSection=document.getElementById('section-'+hash);if(validSection)navigateToSection(hash,false)}
+  // Handle hash change (browser back/forward)
+  window.addEventListener('hashchange',()=>{
+    const newHash=window.location.hash.replace('#','');
+    if(newHash){const validSection=document.getElementById('section-'+newHash);if(validSection)navigateToSection(newHash,false)}
+  });
+}
 
 async function loadAllData(){try{const[stats,users,settings,system]=await Promise.all([apiCall('GET','/admin/stats'),apiCall('GET','/admin/users'),apiCall('GET','/admin/settings'),apiCall('GET','/admin/system')]);renderStats(stats);allUsers=users.users||[];document.getElementById('adminUserCount').textContent=allUsers.length;renderUsers();populateUserSelects();renderSettings(settings);renderSystem(system);renderSubscriptions();loadAdminList();initTradesSection()}catch(e){showToast(e.message,'error')}}
 
@@ -20,7 +45,7 @@ document.getElementById('statTotalUsers').textContent=s.totalUsers||0;
 document.getElementById('statActiveSubs').textContent=s.activeSubs||0;
 document.getElementById('statProSubs').textContent=s.proSubs||0;
 document.getElementById('statPremiumSubs').textContent=s.premiumSubs||0;
-const mrr=(s.proSubs||0)*29+(s.premiumSubs||0)*79;
+const mrr=(s.proSubs||0)*30+(s.premiumSubs||0)*79;
 document.getElementById('statMRR').textContent='$'+mrr.toLocaleString();
 document.getElementById('statFreeUsers').textContent=s.freeUsers||0;
 document.getElementById('statNewUsers').textContent=`+${s.newUsers7d||0} this week`;
@@ -382,16 +407,12 @@ function viewUserSubHistory(uid){
 document.addEventListener('DOMContentLoaded',()=>{setTimeout(loadPricingPlans,500)});
 
 // ═══════════════════════════════════════════════════════════════════════════
-// TRADES - Live Binance Data Viewer for Admin
+// TRADES - Admin History Viewer (same structure as user side)
 // ═══════════════════════════════════════════════════════════════════════════
 let adminSelectedUser=null;
 let adminSelectedProfile=null;
-let adminSelectedMarket='spot';
-let adminSelectedAction='orders';
-let adminSelectedSymbol='';
-let adminSymbolsCache={};
-let adminSymbolsLoading=false;
-let adminSearchTimer=null;
+let adminHistoryTab='executions';
+let adminHistoryData={trades:[],history:[],syncs:[]};
 
 function renderTradesUsersTable(){
 const search=(document.getElementById('tradesUserSearch')?.value||'').toLowerCase();
@@ -437,7 +458,7 @@ document.getElementById('adminProfilesGrid').innerHTML=profiles.map(p=>`<div cla
 <div class="trades-profile-api">API: ${esc(p.apiKeyMasked||'Not configured')}</div>
 <button class="btn btn-primary trades-profile-btn" onclick="selectTradesProfile('${p.id}','${esc(p.name)}','${p.type}')">
 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-View Trade History
+View History
 </button>
 </div>`).join('')}
 catch(e){document.getElementById('adminProfilesGrid').innerHTML=`<div class="empty-state"><p class="text-danger">${esc(e.message)}</p></div>`}}
@@ -446,236 +467,149 @@ function backToTradesUsers(){
 adminSelectedUser=null;
 adminSelectedProfile=null;
 document.getElementById('adminTradesProfilesView').classList.add('hidden');
-document.getElementById('adminTradesViewer').classList.add('hidden');
+document.getElementById('adminHistoryDetailView').classList.add('hidden');
 document.getElementById('adminTradesUsersView').classList.remove('hidden')}
 
 function selectTradesProfile(profileId,profileName,profileType){
 adminSelectedProfile={id:profileId,name:profileName,type:profileType};
-adminSelectedSymbol='';
-adminSelectedMarket='spot';
-adminSelectedAction='orders';
-document.getElementById('adminSymbolFilter').value='';
-document.getElementById('tradesSelectedProfile').textContent=`${adminSelectedUser.email} → ${profileName} (${profileType})`;
+document.getElementById('adminDetailProfileHeader').textContent=`${adminSelectedUser.email} → ${profileName} (${profileType})`;
+const avatar=document.getElementById('adminDetailProfileAvatar');
+avatar.textContent=profileType==='live'?'L':'T';
+avatar.className='profile-card-avatar '+(profileType||'testnet');
+document.getElementById('adminDetailProfileName').textContent=profileName||'Profile';
+const typeBadge=document.getElementById('adminDetailProfileType');
+typeBadge.textContent=profileType==='live'?'Live':'Testnet';
+typeBadge.className='badge '+(profileType==='live'?'badge-warning':'badge-muted');
 document.getElementById('adminTradesProfilesView').classList.add('hidden');
-document.getElementById('adminTradesViewer').classList.remove('hidden');
-// Reset tabs
-document.querySelectorAll('#adminTradesViewer .trades-market-tab').forEach(t=>t.classList.toggle('active',t.dataset.market==='spot'));
-document.querySelectorAll('#adminTradesViewer .trades-action-tab').forEach(t=>t.classList.toggle('active',t.dataset.action==='orders'));
-document.querySelector('#adminTradesViewer [data-action="positions"]').style.display='none';
-document.getElementById('adminTradesResults').innerHTML='<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>';
-document.getElementById('adminWhitelistWarning').classList.add('hidden');
-adminFetchSymbols()}
+document.getElementById('adminHistoryDetailView').classList.remove('hidden');
+adminHistoryTab='executions';
+document.querySelectorAll('#adminHistoryTabs .trades-action-tab').forEach(t=>t.classList.toggle('active',t.dataset.ahtab==='executions'));
+document.getElementById('adminHistoryResults').innerHTML='<div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Loading history...</p></div>';
+loadAdminProfileHistory()}
 
 function backToTradesProfiles(){
 adminSelectedProfile=null;
-adminSelectedSymbol='';
-document.getElementById('adminTradesViewer').classList.add('hidden');
+document.getElementById('adminHistoryDetailView').classList.add('hidden');
 document.getElementById('adminTradesProfilesView').classList.remove('hidden')}
 
-function adminSelectMarket(market){
-adminSelectedMarket=market;
-adminSelectedSymbol='';
-document.getElementById('adminSymbolFilter').value='';
-document.querySelectorAll('#adminTradesViewer .trades-market-tab').forEach(t=>t.classList.toggle('active',t.dataset.market===market));
-const posTab=document.querySelector('#adminTradesViewer [data-action="positions"]');
-if(market==='spot'){
-if(adminSelectedAction==='positions')adminSelectAction('orders');
-posTab.style.display='none'}else{posTab.style.display=''}
-document.getElementById('adminTradesResults').innerHTML='<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>';
-adminFetchSymbols(true)}
-
-function adminSelectAction(action){
-adminSelectedAction=action;
-document.querySelectorAll('#adminTradesViewer .trades-action-tab').forEach(t=>t.classList.toggle('active',t.dataset.action===action));
-const symbolInput=document.getElementById('adminSymbolFilter');
-if(action==='orders'||action==='positions'){
-symbolInput.placeholder='Search symbol (optional)'}else{
-symbolInput.placeholder='Search symbol (required)'}
-if(adminSelectedSymbol){adminFetchBinanceData()}
-else{document.getElementById('adminTradesResults').innerHTML='<div class="empty-state"><p>'+(action==='positions'?'Click Fetch Data to view positions':'Select a symbol to view data')+'</p></div>'}}
-
-let adminSymbolsLoadPromise=null;
-async function adminFetchSymbols(force=false){
-if(!adminSelectedUser||!adminSelectedProfile)return[];
-const cacheKey=`${adminSelectedUser.uid}_${adminSelectedProfile.id}_${adminSelectedMarket}`;
-if(!force&&adminSymbolsCache[cacheKey]&&adminSymbolsCache[cacheKey].length)return adminSymbolsCache[cacheKey];
-// If already loading, wait for existing promise
-if(adminSymbolsLoading&&adminSymbolsLoadPromise)return adminSymbolsLoadPromise;
-adminSymbolsLoading=true;
-const loadingEl=document.getElementById('adminSymbolLoading');
-const listEl=document.getElementById('adminSymbolList');
-if(loadingEl)loadingEl.classList.remove('hidden');
-if(listEl)listEl.innerHTML='';
-adminSymbolsLoadPromise=(async()=>{
+async function loadAdminProfileHistory(){
+if(!adminSelectedUser||!adminSelectedProfile){return}
+const c=document.getElementById('adminHistoryResults');
+c.innerHTML='<div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Loading history...</p></div>';
 try{
-const r=await apiCall('POST','/admin/binance-history',{
-uid:adminSelectedUser.uid,
-profileId:adminSelectedProfile.id,
-market:adminSelectedMarket,
-action:'symbols'});
-adminSymbolsLoading=false;
-adminSymbolsLoadPromise=null;
-if(loadingEl)loadingEl.classList.add('hidden');
-if(!r.success){
-if(listEl)listEl.innerHTML=`<div class="symbol-dropdown-empty text-danger">${esc(r.error)}</div>`;
-return[]}
-adminSymbolsCache[cacheKey]=r.data||[];
-console.log('Admin: Fetched',adminSymbolsCache[cacheKey].length,'symbols for',cacheKey);
-return adminSymbolsCache[cacheKey]}
+const uid=encodeURIComponent(adminSelectedUser.uid);
+const profileId=encodeURIComponent(adminSelectedProfile.id);
+const r=await apiCall('GET',`/admin/user-history?uid=${uid}&profileId=${profileId}&type=all`);
+adminHistoryData.trades=r.trades||[];
+adminHistoryData.history=r.history||[];
+adminHistoryData.syncs=r.syncs||[];
+const latest=adminHistoryData.syncs[0];
+const el=document.getElementById('adminDetailLastSync');
+if(latest&&latest.syncedAt){el.textContent='Last sync: '+formatDateTime(latest.syncedAt)}
+else if(latest&&latest.createdAt){el.textContent='Last sync: '+formatDateTime(latest.createdAt)}
+else{el.textContent='No sync data'}
+renderAdminHistoryTab()}
 catch(e){
-adminSymbolsLoading=false;
-adminSymbolsLoadPromise=null;
-if(loadingEl)loadingEl.classList.add('hidden');
-if(listEl)listEl.innerHTML=`<div class="symbol-dropdown-empty text-danger">${esc(e.message)}</div>`;
-return[]}})();
-return adminSymbolsLoadPromise}
+c.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:500px"><strong>Error loading history</strong><p class="text-sm mt-1">${esc(e.message)}</p></div></div>`}}
 
-function adminSearchSymbols(query){
-clearTimeout(adminSearchTimer);
-adminSearchTimer=setTimeout(async()=>{
-const dropdown=document.getElementById('adminSymbolDropdown');
-const listEl=document.getElementById('adminSymbolList');
-dropdown.classList.remove('hidden');
-const symbols=await adminFetchSymbols();
-// If no symbols loaded (error already shown by fetchSymbols), exit
-if(!symbols||!symbols.length){
-if(listEl&&!listEl.innerHTML.includes('text-danger')){
-listEl.innerHTML='<div class="symbol-dropdown-empty">Failed to load symbols</div>'}
-return}
-const q=query.toUpperCase().trim();
-let filtered=symbols;
-if(q){
-const exact=symbols.filter(s=>s.symbol===q);
-const prefix=symbols.filter(s=>s.symbol.startsWith(q)&&s.symbol!==q);
-const contains=symbols.filter(s=>s.symbol.includes(q)&&!s.symbol.startsWith(q));
-filtered=[...exact,...prefix,...contains].slice(0,15)}
-else{
-const popular=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','DOTUSDT','LINKUSDT'];
-filtered=symbols.filter(s=>popular.includes(s.symbol)).slice(0,10);
-if(!filtered.length)filtered=symbols.slice(0,10)}
-if(!filtered.length){
-listEl.innerHTML='<div class="symbol-dropdown-empty">No matching symbols for "'+esc(q)+'"</div>';
-return}
-listEl.innerHTML=filtered.map(s=>`<div class="symbol-dropdown-item${adminSelectedSymbol===s.symbol?' selected':''}" onclick="adminSelectSymbol('${s.symbol}')">
-<span class="symbol-name">${s.symbol}</span>
-<span class="symbol-pair">${s.baseAsset}/${s.quoteAsset}</span>
-</div>`).join('')},150)}
+function refreshAdminProfileHistory(){
+if(!adminSelectedProfile)return;
+loadAdminProfileHistory()}
 
-function adminSelectSymbol(symbol){
-adminSelectedSymbol=symbol;
-document.getElementById('adminSymbolFilter').value=symbol;
-adminHideSymbolDropdown();
-adminFetchBinanceData()}
+function switchAdminHistoryTab(tab){
+adminHistoryTab=tab;
+document.querySelectorAll('#adminHistoryTabs .trades-action-tab').forEach(t=>{
+t.classList.toggle('active',t.dataset.ahtab===tab)});
+renderAdminHistoryTab()}
 
-function adminShowSymbolDropdown(){
-document.getElementById('adminSymbolDropdown').classList.remove('hidden');
-adminSearchSymbols(document.getElementById('adminSymbolFilter').value||'')}
+function renderAdminHistoryTab(){
+const c=document.getElementById('adminHistoryResults');
+if(adminHistoryTab==='executions')return renderAdminExecutions(c);
+if(adminHistoryTab==='income')return renderAdminIncome(c);
+if(adminHistoryTab==='orders')return renderAdminOrders(c);
+if(adminHistoryTab==='positions')return renderAdminPositions(c);
+return renderAdminSyncs(c)}
 
-function adminHideSymbolDropdown(){
-document.getElementById('adminSymbolDropdown').classList.add('hidden')}
-
-function adminHandleSymbolKeydown(e){
-if(e.key==='Escape'){adminHideSymbolDropdown();e.target.blur()}
-else if(e.key==='Enter'){
-e.preventDefault();
-const firstItem=document.querySelector('#adminSymbolList .symbol-dropdown-item');
-if(firstItem){
-const symbol=firstItem.querySelector('.symbol-name').textContent;
-adminSelectSymbol(symbol)}
-else{
-adminSelectedSymbol=e.target.value.toUpperCase();
-adminFetchBinanceData()}}}
-
-document.addEventListener('click',e=>{
-const container=document.querySelector('#adminTradesViewer .symbol-search-container');
-if(container&&!container.contains(e.target)){adminHideSymbolDropdown()}});
-
-async function adminFetchBinanceData(){
-if(!adminSelectedUser||!adminSelectedProfile){showToast('No profile selected','error');return}
-const symbol=adminSelectedSymbol||(document.getElementById('adminSymbolFilter').value||'').trim().toUpperCase();
-if((adminSelectedAction==='trades'||adminSelectedAction==='allOrders')&&!symbol){
-showToast('Please select a symbol first','warning');
-document.getElementById('adminSymbolFilter').focus();
-return}
-const resultsEl=document.getElementById('adminTradesResults');
-const warningEl=document.getElementById('adminWhitelistWarning');
-resultsEl.innerHTML='<div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Connecting to Binance...</p></div>';
-warningEl.classList.add('hidden');
-try{
-const r=await apiCall('POST','/admin/binance-history',{
-uid:adminSelectedUser.uid,
-profileId:adminSelectedProfile.id,
-market:adminSelectedMarket,
-action:adminSelectedAction,
-symbol:symbol||undefined,
-limit:100});
-if(!r.success){
-if(r.ipWhitelistRequired){
-warningEl.classList.remove('hidden');
-document.getElementById('adminWhitelistMessage').textContent=r.error.replace('IP_WHITELIST_ERROR:','').trim();
-resultsEl.innerHTML='<div class="empty-state"><p class="text-danger">IP whitelist error. See warning above.</p></div>';
-return}
-resultsEl.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:400px">
-<strong>Binance Error</strong>
-<p class="text-sm mt-1">${esc(r.error)}</p>
-</div></div>`;
-return}
-adminRenderBinanceResults(r.data,r.action)}
-catch(e){
-resultsEl.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:400px">
-<strong>Connection Error</strong>
-<p class="text-sm mt-1">${esc(e.message)}</p>
-</div></div>`}}
-
-function adminRenderBinanceResults(data,action){
-const c=document.getElementById('adminTradesResults');
-if(!data||!data.length){
-c.innerHTML='<div class="empty-state"><p>No data found</p></div>';return}
-if(action==='orders'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${data.map(o=>`<tr>
-<td class="text-sm fw-600">${esc(o.symbol)}</td>
-<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${o.side}</span></td>
-<td class="text-xs">${esc(o.type)}</td>
-<td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
-<td class="text-sm">${o.origQty}</td>
-<td class="text-sm">${o.executedQty||0}</td>
-<td><span class="badge badge-primary">${o.status}</span></td>
-<td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
+function renderAdminExecutions(c){
+const trades=adminHistoryData.trades||[];
+if(!trades.length){c.innerHTML='<div class="empty-state"><p>No trade executions synced yet for this profile.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+<th>Profile</th><th>Symbol</th><th>Side</th><th>Market</th><th>Price</th><th>Qty</th><th>Leverage</th><th>Time</th>
+</tr></thead><tbody>${trades.map(t=>`<tr>
+<td class="text-sm">${esc(t.profileName||t.profileId||'—')}</td>
+<td class="text-sm fw-600">${esc(t.symbol||'—')}</td>
+<td><span class="badge ${String(t.side||'').toUpperCase()==='BUY'?'badge-success':'badge-danger'}">${esc(t.side||'—')}</span></td>
+<td class="text-xs">${esc(t.marketType||t.market||'—')}</td>
+<td class="text-sm">${t.entryPrice!=null?Number(t.entryPrice).toFixed(4):(t.price!=null?Number(t.price).toFixed(4):'Market')}</td>
+<td class="text-sm">${t.quantity!=null?t.quantity:(t.qty!=null?t.qty:'—')}</td>
+<td class="text-sm">${t.leverage||1}x</td>
+<td class="text-xs text-muted">${formatDateTime(t.executedAt||t.createdAt)}</td>
 </tr>`).join('')}</tbody></table></div>`}
-else if(action==='positions'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Size</th><th>Entry Price</th><th>Mark Price</th><th>Unrealized PnL</th><th>Leverage</th></tr></thead><tbody>${data.map(p=>{
-const pnl=parseFloat(p.unRealizedProfit||0);
-const side=parseFloat(p.positionAmt)>0?'LONG':'SHORT';
+
+function getAdminHistoryRecords(type){
+const docs=adminHistoryData.history||[];
+const mappedType=type==='income'?'income':type==='orders'?'binance_orders':type==='positions'?'binance_positions':'binance_trades';
+let records=[];
+docs.filter(d=>d.type===mappedType).forEach(d=>{if(Array.isArray(d.records))records=records.concat(d.records)});
+return records}
+
+function renderAdminIncome(c){
+const rows=getAdminHistoryRecords('income');
+if(!rows.length){c.innerHTML='<div class="empty-state"><p>No income records synced yet.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Type</th><th>Income</th><th>Asset</th><th>Time</th></tr></thead><tbody>${rows.map(r=>{
+const amount=parseFloat(r.income||r.amount||0)||0;
 return`<tr>
-<td class="text-sm fw-600">${esc(p.symbol)}</td>
-<td><span class="badge ${side==='LONG'?'badge-success':'badge-danger'}">${side}</span></td>
-<td class="text-sm">${Math.abs(parseFloat(p.positionAmt))}</td>
-<td class="text-sm">${parseFloat(p.entryPrice).toFixed(4)}</td>
-<td class="text-sm">${parseFloat(p.markPrice).toFixed(4)}</td>
-<td class="text-sm ${pnl>=0?'text-success':'text-danger'}">${pnl>=0?'+':''}${pnl.toFixed(4)}</td>
-<td class="text-sm">${p.leverage}x</td>
+<td class="text-sm fw-600">${esc(r.symbol||'—')}</td>
+<td class="text-xs">${esc(r.incomeType||r.type||'—')}</td>
+<td class="text-sm ${amount>=0?'text-success':'text-danger'}">${amount>=0?'+':''}${amount.toFixed(4)}</td>
+<td class="text-sm">${esc(r.asset||'USDT')}</td>
+<td class="text-xs text-muted">${formatDateTime(r.time||r.timestamp)}</td>
 </tr>`}).join('')}</tbody></table></div>`}
-else if(action==='trades'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Price</th><th>Qty</th><th>Quote Qty</th><th>Commission</th><th>Time</th></tr></thead><tbody>${data.map(t=>`<tr>
-<td class="text-sm fw-600">${esc(t.symbol)}</td>
-<td><span class="badge ${t.isBuyer?'badge-success':'badge-danger'}">${t.isBuyer?'BUY':'SELL'}</span></td>
-<td class="text-sm">${t.price}</td>
-<td class="text-sm">${t.qty}</td>
-<td class="text-sm">${t.quoteQty||parseFloat(t.price)*parseFloat(t.qty)}</td>
-<td class="text-xs text-muted">${t.commission} ${t.commissionAsset||''}</td>
-<td class="text-xs text-muted">${formatDateTime(t.time)}</td>
-</tr>`).join('')}</tbody></table></div>`}
-else if(action==='allOrders'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${data.map(o=>`<tr>
-<td class="text-sm fw-600">${esc(o.symbol)}</td>
-<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${o.side}</span></td>
-<td class="text-xs">${esc(o.type)}</td>
+
+function renderAdminOrders(c){
+const rows=getAdminHistoryRecords('orders');
+if(!rows.length){c.innerHTML='<div class="empty-state"><p>No order history synced yet.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${rows.map(o=>`<tr>
+<td class="text-sm fw-600">${esc(o.symbol||'—')}</td>
+<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${esc(o.side||'—')}</span></td>
+<td class="text-xs">${esc(o.type||o.orderType||'—')}</td>
 <td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
-<td class="text-sm">${o.origQty}</td>
-<td class="text-sm">${o.executedQty||0}</td>
-<td><span class="badge ${o.status==='FILLED'?'badge-success':o.status==='CANCELED'?'badge-muted':'badge-primary'}">${o.status}</span></td>
+<td class="text-sm">${o.origQty||o.quantity||'—'}</td>
+<td class="text-sm">${o.executedQty||o.filledQty||0}</td>
+<td><span class="badge ${o.status==='FILLED'?'badge-success':o.status==='CANCELED'?'badge-muted':'badge-primary'}">${esc(o.status||'—')}</span></td>
 <td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
-</tr>`).join('')}</tbody></table></div>`}}
+</tr>`).join('')}</tbody></table></div>`}
+
+function renderAdminPositions(c){
+const rows=getAdminHistoryRecords('positions');
+if(!rows.length){c.innerHTML='<div class="empty-state"><p>No positions snapshot synced yet.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Size</th><th>Entry Price</th><th>Mark Price</th><th>Unrealized PnL</th><th>Leverage</th></tr></thead><tbody>${rows.map(p=>{
+const pnl=parseFloat(p.unRealizedProfit||p.unrealizedPnl||0)||0;
+const amt=parseFloat(p.positionAmt||p.quantity||0)||0;
+const side=amt>=0?'LONG':'SHORT';
+return`<tr>
+<td class="text-sm fw-600">${esc(p.symbol||'—')}</td>
+<td><span class="badge ${side==='LONG'?'badge-success':'badge-danger'}">${side}</span></td>
+<td class="text-sm">${Math.abs(amt)}</td>
+<td class="text-sm">${Number(p.entryPrice||0).toFixed(4)}</td>
+<td class="text-sm">${Number(p.markPrice||0).toFixed(4)}</td>
+<td class="text-sm ${pnl>=0?'text-success':'text-danger'}">${pnl>=0?'+':''}${pnl.toFixed(4)}</td>
+<td class="text-sm">${p.leverage||'—'}x</td>
+</tr>`}).join('')}</tbody></table></div>`}
+
+function renderAdminSyncs(c){
+const syncs=adminHistoryData.syncs||[];
+if(!syncs.length){c.innerHTML='<div class="empty-state"><p>No sync records yet.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Profile</th><th>Market</th><th>Income</th><th>Trades</th><th>Orders</th><th>Positions</th><th>Symbols</th><th>Synced At</th></tr></thead><tbody>${syncs.map(s=>`<tr>
+<td class="text-sm">${esc(s.profileName||s.profileId||'—')}</td>
+<td class="text-sm">${esc(s.marketType||'—')}</td>
+<td class="text-sm">${s.incomeCount||0}</td>
+<td class="text-sm">${s.tradesCount||0}</td>
+<td class="text-sm">${s.ordersCount||0}</td>
+<td class="text-sm">${s.positionsCount||0}</td>
+<td class="text-xs text-muted">${esc((s.tradedSymbols||[]).slice(0,4).join(', '))}${(s.tradedSymbols||[]).length>4?' …':''}</td>
+<td class="text-xs text-muted">${formatDateTime(s.syncedAt||s.createdAt)}</td>
+</tr>`).join('')}</tbody></table></div>`}
 
 // Initialize trades users table when section is loaded
 function initTradesSection(){renderTradesUsersTable()}
@@ -850,7 +784,20 @@ document.getElementById('binanceLiveKeyStatus').textContent=s.binance?.hasLiveKe
 // Branding
 document.getElementById('brandAppName').value=s.branding?.appName||'';
 document.getElementById('brandSupportEmail').value=s.branding?.supportEmail||'';
-document.getElementById('paymentProcessor').value=s.branding?.paymentProcessor||'stripe'}
+document.getElementById('paymentProcessor').value=s.branding?.paymentProcessor||'stripe';
+
+// SMTP
+if(s.smtp){
+document.getElementById('smtpEnabled').checked=s.smtp.enabled||false;
+document.getElementById('smtpHost').value=s.smtp.host||'';
+document.getElementById('smtpPort').value=s.smtp.port||587;
+document.getElementById('smtpSecure').checked=s.smtp.secure||false;
+document.getElementById('smtpUser').placeholder=s.smtp.userMasked||'SMTP username…';
+document.getElementById('smtpPass').placeholder=s.smtp.hasPass?'••••••••':'SMTP password…';
+document.getElementById('smtpFromEmail').value=s.smtp.fromEmail||'';
+document.getElementById('smtpFromName').value=s.smtp.fromName||'';
+document.getElementById('smtpAdminEmail').value=s.smtp.adminEmail||'';
+document.getElementById('smtpStatus').textContent=s.smtp.hasUser?'✓ SMTP configured':'✕ Not configured'}}
 
 function updateModeToggle(){
 document.getElementById('modeTestBtn').classList.toggle('active',currentStripeMode==='test');
@@ -924,6 +871,53 @@ const btn=event.target;btn.disabled=true;btn.textContent='Saving…';
 const body={paymentProcessor:document.getElementById('paymentProcessor').value};
 try{await apiCall('POST','/admin/settings',body);showToast('Payment processor saved','success')}catch(e){showToast(e.message,'error')}finally{btn.disabled=false;btn.textContent='Save Processor'}}
 
+// ═══════════════════════════════════════════════════════════════════════════
+// SMTP EMAIL SETTINGS
+// ═══════════════════════════════════════════════════════════════════════════
+function toggleSmtpEnabled(){
+const enabled=document.getElementById('smtpEnabled').checked;
+apiCall('POST','/admin/settings',{smtpEnabled:enabled})
+.then(()=>showToast(`Email notifications ${enabled?'enabled':'disabled'}`,'success'))
+.catch(e=>showToast(e.message,'error'))}
+
+async function testSmtpConnection(){
+const host=document.getElementById('smtpHost').value;
+const port=document.getElementById('smtpPort').value;
+const secure=document.getElementById('smtpSecure').checked;
+const user=document.getElementById('smtpUser').value;
+const pass=document.getElementById('smtpPass').value;
+if(!host){showToast('Enter SMTP host to test','warning');return}
+const el=document.getElementById('smtpTestResult');
+el.style.display='block';el.innerHTML='<div class="spinner"></div> Testing connection…';
+try{
+const r=await apiCall('POST','/admin/settings',{action:'test-smtp',host,port:parseInt(port),secure,user:user||undefined,pass:pass||undefined});
+el.innerHTML=`<div class="alert ${r.success?'alert-success':'alert-danger'}">${esc(r.message)}</div>`}catch(e){el.innerHTML=`<div class="alert alert-danger">${esc(e.message)}</div>`}}
+
+async function saveSmtpServer(){
+const btn=event.target;btn.disabled=true;btn.textContent='Saving…';
+const body={
+smtpHost:document.getElementById('smtpHost').value,
+smtpPort:parseInt(document.getElementById('smtpPort').value)||587,
+smtpSecure:document.getElementById('smtpSecure').checked
+};
+const user=document.getElementById('smtpUser').value;
+const pass=document.getElementById('smtpPass').value;
+if(user)body.smtpUser=user;
+if(pass)body.smtpPass=pass;
+try{await apiCall('POST','/admin/settings',body);showToast('SMTP server settings saved','success');
+document.getElementById('smtpStatus').textContent='✓ SMTP configured';
+document.getElementById('smtpUser').value='';document.getElementById('smtpUser').placeholder=user?`${user.slice(0,3)}***`:'SMTP username…';
+document.getElementById('smtpPass').value='';document.getElementById('smtpPass').placeholder=pass?'••••••••':'SMTP password…'}catch(e){showToast(e.message,'error')}finally{btn.disabled=false;btn.textContent='Save Server Config'}}
+
+async function saveSmtpEmails(){
+const btn=event.target;btn.disabled=true;btn.textContent='Saving…';
+const body={
+smtpFromEmail:document.getElementById('smtpFromEmail').value,
+smtpFromName:document.getElementById('smtpFromName').value,
+smtpAdminEmail:document.getElementById('smtpAdminEmail').value
+};
+try{await apiCall('POST','/admin/settings',body);showToast('Email addresses saved','success')}catch(e){showToast(e.message,'error')}finally{btn.disabled=false;btn.textContent='Save Email Addresses'}}
+
 async function saveAllSettings(){
 const btn=document.getElementById('saveSettingsBtn');btn.disabled=true;btn.textContent='Saving…';
 const status=document.getElementById('settingsSaveStatus');
@@ -985,6 +979,53 @@ async function revokeAdmin(uid){
 const u=allUsers.find(x=>x.uid===uid);
 if(!confirm(`Revoke admin from ${u?.email||uid}?`))return;
 try{await apiCall('POST','/admin/set-admin',{emailOrUid:uid,isAdmin:false});showToast('Admin revoked','success');await refreshUsers();loadAdminList()}catch(e){showToast(e.message,'error')}}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LEADERBOARD
+// ═══════════════════════════════════════════════════════════════════════════
+let leaderboardData=[];
+
+async function loadLeaderboard(){
+const period=document.getElementById('leaderboardPeriod').value;
+document.getElementById('leaderboardTableBody').innerHTML='<tr><td colspan="10"><div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Analyzing trade data…</p></div></td></tr>';
+document.getElementById('leaderboardMeta').textContent='';
+try{
+const r=await apiCall('GET',`/admin/leaderboard?period=${period}&limit=50`);
+leaderboardData=r.leaderboard||[];
+renderLeaderboardTable(leaderboardData);
+document.getElementById('leaderboardMeta').textContent=`${r.total} traders with data · Generated ${formatDateTime(r.generatedAt)} · Period: ${period==='all'?'All time':period}`}
+catch(e){document.getElementById('leaderboardTableBody').innerHTML=`<tr><td colspan="10"><div class="empty-state"><p class="text-danger">${esc(e.message)}</p></div></td></tr>`}}
+
+function renderLeaderboardTable(data){
+const tb=document.getElementById('leaderboardTableBody');
+if(!data.length){tb.innerHTML='<tr><td colspan="10"><div class="empty-state"><p>No traders with data found.</p><p class="text-sm text-muted mt-1">Users need to sync their Binance history first.</p></div></td></tr>';return}
+tb.innerHTML=data.map(t=>{
+const pnlClass=t.totalPnl>=0?'text-success':'text-danger';
+const wrClass=t.winRate>=60?'text-success':t.winRate>=40?'text-warning':'text-danger';
+return`<tr>
+<td><div class="leaderboard-rank rank-${t.rank<=3?t.rank:'other'}">${t.rank}</div></td>
+<td><div style="display:flex;align-items:center;gap:8px"><div class="avatar avatar-sm">${avatarInitials(t.displayName,t.email)}</div><div><div class="text-sm fw-600">${esc(t.displayName||t.email.split('@')[0])}</div><div class="text-xs text-muted">${esc(t.email)}</div></div></div></td>
+<td>${planBadge(t.plan,t.planStatus)}</td>
+<td class="text-sm ${pnlClass}" style="text-align:right;font-weight:600">${t.totalPnl>=0?'+':''}$${Math.abs(t.totalPnl).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+<td style="text-align:right"><div class="win-rate-cell"><span class="text-sm fw-600 ${wrClass}">${t.winRate}%</span><div class="win-rate-bar"><div class="win-rate-fill" style="width:${t.winRate}%;background:${t.winRate>=60?'var(--success)':t.winRate>=40?'var(--warning)':'var(--danger)'}"></div></div></div></td>
+<td class="text-sm" style="text-align:right">${t.tradeCount.toLocaleString()}</td>
+<td class="text-sm" style="text-align:right">${t.totalVolume>0?'$'+formatCompact(t.totalVolume):'—'}</td>
+<td><div class="symbol-tags">${t.topSymbols.slice(0,3).map(s=>`<span class="symbol-tag">${esc(s)}</span>`).join('')}</div></td>
+<td class="text-sm" style="text-align:right">${t.bestTradePnl>0?`<span class="text-success">+$${t.bestTradePnl.toLocaleString(undefined,{minimumFractionDigits:2})}</span><div class="text-xs text-muted">${esc(t.bestTradeSymbol)}</div>`:'—'}</td>
+<td><button class="btn btn-ghost btn-sm" onclick="viewUser('${t.uid}')" title="View User">👁</button></td>
+</tr>`}).join('')}
+
+function formatCompact(n){if(n>=1e9)return(n/1e9).toFixed(1)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return n.toFixed(2)}
+
+function exportLeaderboard(){
+if(!leaderboardData.length){showToast('No data to export','warning');return}
+const rows=[['Rank','Email','Name','Plan','Total PnL','Win Rate %','Trades','Volume','Best Trade PnL','Best Trade Symbol','Top Symbols']];
+leaderboardData.forEach(t=>{rows.push([t.rank,t.email,t.displayName||'',t.plan,t.totalPnl,t.winRate,t.tradeCount,t.totalVolume,t.bestTradePnl,t.bestTradeSymbol,t.topSymbols.join('; ')])});
+const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+const b=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='leaderboard_export.csv';a.click();showToast('Leaderboard exported','success')}
+
+// Load leaderboard when section opened
+document.querySelector('[data-section="leaderboard"]')?.addEventListener('click',()=>{if(!leaderboardData.length)loadLeaderboard()});
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MODALS

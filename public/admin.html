@@ -16,6 +16,7 @@
 <div class="nav-item" data-section="users"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Users<span class="nav-badge" id="adminUserCount">—</span></div>
 <div class="nav-item" data-section="subscriptions"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2"/><path d="M1 10h22"/></svg>Subscriptions</div>
 <div class="nav-item" data-section="trades"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>Trade History</div>
+<div class="nav-item" data-section="leaderboard"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 010-5C7 4 7 7 7 7"/><path d="M18 9h1.5a2.5 2.5 0 000-5C17 4 17 7 17 7"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 1012 0V2Z"/></svg>Leaderboard</div>
 <div class="nav-item" data-section="activity"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Activity Logs</div>
 <div class="nav-item" data-section="feedback"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>Support<span class="nav-badge" id="adminTicketNavBadge" style="display:none">0</span></div>
 <div class="nav-item" data-section="settings"><svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Settings</div>
@@ -24,18 +25,33 @@
 </nav>
 <div class="sidebar-footer">
 <div class="user-info-mini"><div class="avatar" id="adminAvatar">A</div><div><div class="user-name" id="adminName">Admin</div><span class="admin-badge">Admin</span></div></div>
-<div style="display:flex;gap:4px;margin-top:4px"><a href="/dashboard.html" class="btn btn-ghost btn-sm" style="flex:1;justify-content:center">Dashboard</a><button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center" onclick="signOut()">Logout</button></div>
+<button class="btn btn-ghost btn-sm" style="width:100%;justify-content:center;margin-top:4px" onclick="signOut()">Logout</button>
 </div>
 </aside>
 <!-- TOPBAR -->
 <header class="topbar">
 <div class="topbar-brand">
 <svg width="28" height="28" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="9" fill="#131E2E"/><path d="M18 4L30 10v8.5c0 6.2-5 12-12 13.5C11 30.5 6 24.7 6 18.5V10L18 4z" fill="#1F3048" stroke="#CCCFD4" stroke-width="0.8"/><rect x="10.5" y="21" width="2.5" height="5.5" rx="0.7" fill="#5C86A3"/><rect x="14.5" y="17.5" width="2.5" height="9" rx="0.7" fill="#5C86A3"/><rect x="18.5" y="13.5" width="2.5" height="13" rx="0.7" fill="#5C86A3"/><rect x="22.5" y="19" width="2.5" height="7.5" rx="0.7" fill="#5C86A3" opacity="0.7"/></svg>
-<span class="topbar-brand-name">Profie</span><span class="topbar-brand-ai">AI</span>
+<span class="topbar-brand-name">Profie</span>
 <span class="topbar-version">V1.0</span>
 </div>
 <div class="topbar-search"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="text" placeholder="Search..." id="topbarSearch"/></div>
-<div class="topbar-actions"><span class="admin-badge">Admin</span><button class="btn btn-secondary btn-sm" onclick="loadAllData()"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>Refresh</button><div class="topbar-avatar" id="adminTopbarAvatar">A</div></div>
+<div class="topbar-actions"><span class="admin-badge">Admin</span><button class="btn btn-secondary btn-sm" onclick="loadAllData()"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>Refresh</button>
+<div class="topbar-avatar-wrapper">
+<div class="topbar-avatar" id="adminTopbarAvatar" onclick="toggleAvatarDropdown()">A</div>
+<div class="avatar-dropdown" id="avatarDropdown">
+<div class="avatar-dropdown-header">
+<div class="avatar-dropdown-name" id="dropdownAdminName">Admin</div>
+<div class="avatar-dropdown-email" id="dropdownAdminEmail"></div>
+</div>
+<div class="avatar-dropdown-divider"></div>
+<button class="avatar-dropdown-item" onclick="signOut()">
+<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+Logout
+</button>
+</div>
+</div>
+</div>
 </header>
 <!-- MAIN -->
 <main class="main-content">
@@ -45,7 +61,7 @@
 <div class="stats-grid">
 <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value" id="statTotalUsers">—</div><div class="stat-change up" id="statNewUsers">—</div></div>
 <div class="stat-card"><div class="stat-label">Active Subs</div><div class="stat-value" id="statActiveSubs">—</div></div>
-<div class="stat-card"><div class="stat-label">Pro</div><div class="stat-value" id="statProSubs">—</div><div class="stat-change">$29/mo</div></div>
+<div class="stat-card"><div class="stat-label">Pro</div><div class="stat-value" id="statProSubs">—</div><div class="stat-change">$30/mo</div></div>
 <div class="stat-card"><div class="stat-label">Premium</div><div class="stat-value" id="statPremiumSubs">—</div><div class="stat-change">$79/mo</div></div>
 <div class="stat-card"><div class="stat-label">Est. MRR</div><div class="stat-value" id="statMRR">—</div><div class="stat-change up">Monthly recurring</div></div>
 <div class="stat-card"><div class="stat-label">Free Users</div><div class="stat-value" id="statFreeUsers">—</div></div>
@@ -193,7 +209,7 @@ API Access</textarea>
 </section>
 <!-- TRADES -->
 <section class="section" id="section-trades">
-<div class="page-header"><h2>Trade History</h2><p>View live Binance trade data for any user account.</p></div>
+<div class="page-header"><h2>Trade History</h2><p>View synced trade history for any user profile, same as user dashboard format.</p></div>
 
 <!-- Step 1: Users Table -->
 <div id="adminTradesUsersView">
@@ -217,63 +233,84 @@ API Access</textarea>
 <div class="trades-profile-grid" id="adminProfilesGrid"></div>
 </div>
 
-<!-- Step 3: Trade Viewer (hidden initially) -->
-<div id="adminTradesViewer" class="hidden">
+<!-- Step 3: Profile Detail View (hidden initially) -->
+<div id="adminHistoryDetailView" class="hidden">
 <div class="admin-trades-nav">
 <button class="btn btn-ghost btn-sm" onclick="backToTradesProfiles()">← Back to Profiles</button>
-<span class="admin-trades-breadcrumb" id="tradesSelectedProfile"></span>
+<span class="admin-trades-breadcrumb" id="adminDetailProfileHeader"></span>
 </div>
 
-<!-- Market Tabs -->
-<div class="trades-market-tabs">
-<button class="trades-market-tab active" data-market="spot" onclick="adminSelectMarket('spot')">
-<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-SPOT
-</button>
-<button class="trades-market-tab" data-market="usdm" onclick="adminSelectMarket('usdm')">
-<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-USD-M FUTURES
-</button>
-<button class="trades-market-tab" data-market="coinm" onclick="adminSelectMarket('coinm')">
-<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
-COIN-M FUTURES
-</button>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+<div style="flex:1">
+<div style="display:flex;align-items:center;gap:8px">
+<div class="profile-card-avatar" id="adminDetailProfileAvatar">T</div>
+<div>
+<span class="text-sm fw-600" id="adminDetailProfileName">Profile</span>
+<span class="badge badge-muted" id="adminDetailProfileType">Testnet</span>
+</div>
+</div>
+</div>
+<button class="btn btn-primary btn-sm" onclick="refreshAdminProfileHistory()">↻ Refresh</button>
+<span class="text-xs text-muted" id="adminDetailLastSync"></span>
 </div>
 
-<!-- Action Tabs -->
-<div class="trades-action-tabs">
-<button class="trades-action-tab active" data-action="orders" onclick="adminSelectAction('orders')">Open Orders</button>
-<button class="trades-action-tab" data-action="positions" onclick="adminSelectAction('positions')">Positions</button>
-<button class="trades-action-tab" data-action="trades" onclick="adminSelectAction('trades')">Trade History</button>
-<button class="trades-action-tab" data-action="allOrders" onclick="adminSelectAction('allOrders')">Order History</button>
-</div>
-
-<!-- Symbol Filter -->
-<div class="trades-filter-bar">
-<div class="symbol-search-container" style="position:relative;flex:1;max-width:280px">
-<input type="text" class="form-control" id="adminSymbolFilter" placeholder="Search symbol (e.g. BTC, ETH)" autocomplete="off" oninput="adminSearchSymbols(this.value)" onfocus="adminShowSymbolDropdown()" onkeydown="adminHandleSymbolKeydown(event)"/>
-<div class="symbol-dropdown hidden" id="adminSymbolDropdown">
-<div class="symbol-dropdown-loading hidden" id="adminSymbolLoading"><div class="spinner-sm"></div> Loading symbols...</div>
-<div class="symbol-dropdown-list" id="adminSymbolList"></div>
-</div>
-</div>
-<button class="btn btn-primary btn-sm" onclick="adminFetchBinanceData()">Fetch Data</button>
-<button class="btn btn-ghost btn-sm" onclick="adminFetchBinanceData()">↻ Refresh</button>
-</div>
-
-<!-- IP Whitelist Warning -->
-<div class="trades-whitelist-warning hidden" id="adminWhitelistWarning">
-<div class="alert alert-warning">
-<strong>IP Whitelist Required</strong>
-<p class="text-sm mt-1" id="adminWhitelistMessage">Your Binance API key requires IP whitelisting.</p>
-</div>
+<!-- History Tabs -->
+<div class="trades-action-tabs" id="adminHistoryTabs">
+<button class="trades-action-tab active" data-ahtab="executions" onclick="switchAdminHistoryTab('executions')">Trade Executions</button>
+<button class="trades-action-tab" data-ahtab="income" onclick="switchAdminHistoryTab('income')">Income / PnL</button>
+<button class="trades-action-tab" data-ahtab="orders" onclick="switchAdminHistoryTab('orders')">Orders</button>
+<button class="trades-action-tab" data-ahtab="positions" onclick="switchAdminHistoryTab('positions')">Positions</button>
+<button class="trades-action-tab" data-ahtab="syncs" onclick="switchAdminHistoryTab('syncs')">Sync Status</button>
 </div>
 
 <!-- Results -->
-<div class="trades-results" id="adminTradesResults">
-<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>
+<div class="trades-results" id="adminHistoryResults">
+<div class="empty-state"><p>Select a tab to view data.</p></div>
 </div>
 </div>
+</section>
+
+<!-- LEADERBOARD -->
+<section class="section" id="section-leaderboard">
+<div class="page-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+<div><h2>Top Traders Leaderboard</h2><p>Best performing traders ranked by PnL.</p></div>
+<div style="display:flex;gap:6px;align-items:center">
+<select class="form-control" id="leaderboardPeriod" onchange="loadLeaderboard()">
+<option value="all">All Time</option>
+<option value="30d">Last 30 Days</option>
+<option value="7d">Last 7 Days</option>
+</select>
+<button class="btn btn-secondary btn-sm" onclick="loadLeaderboard()">
+<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+Refresh
+</button>
+<button class="btn btn-ghost btn-sm" onclick="exportLeaderboard()">CSV</button>
+</div>
+</div>
+
+<!-- Full Table -->
+<div class="table-wrap mt-3">
+<table class="data-table">
+<thead>
+<tr>
+<th style="width:50px">#</th>
+<th>Trader</th>
+<th>Plan</th>
+<th style="text-align:right">Total PnL</th>
+<th style="text-align:right">Win Rate</th>
+<th style="text-align:right">Trades</th>
+<th style="text-align:right">Volume</th>
+<th>Top Symbols</th>
+<th style="text-align:right">Best Trade</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="leaderboardTableBody">
+<tr><td colspan="10"><div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Loading leaderboard…</p></div></td></tr>
+</tbody>
+</table>
+</div>
+<div id="leaderboardMeta" class="text-xs text-muted mt-2"></div>
 </section>
 <!-- ACTIVITY -->
 <section class="section" id="section-activity">
@@ -376,6 +413,10 @@ Stripe Payments
 <button class="settings-nav-item" type="button" data-tab="binance" onclick="switchAdminSettingsTab('binance')">
 <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
 Binance API
+</button>
+<button class="settings-nav-item" type="button" data-tab="smtp" onclick="switchAdminSettingsTab('smtp')">
+<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+Email / SMTP
 </button>
 <button class="settings-nav-item" type="button" data-tab="branding" onclick="switchAdminSettingsTab('branding')">
 <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
@@ -560,6 +601,108 @@ Live Mode
 <div id="binanceLiveKeyStatus" class="text-xs text-muted"></div>
 <button class="btn btn-primary btn-sm" onclick="saveBinanceSettings('live')">Save Live</button>
 </div>
+</div>
+</div>
+</div>
+
+<!-- SMTP / Email Tab -->
+<div id="adminSettingsSmtp" class="admin-settings-tab">
+<div class="settings-advanced-card mb-3">
+<div class="settings-section-header">
+<div>
+<h3>EMAIL NOTIFICATIONS</h3>
+<p>Configure SMTP to send email notifications for support chat messages.</p>
+</div>
+<label class="toggle-switch-label">
+<input type="checkbox" id="smtpEnabled" onchange="toggleSmtpEnabled()">
+<span class="toggle-slider"></span>
+<span class="toggle-text">Enable Email</span>
+</label>
+</div>
+</div>
+
+<div class="settings-connection-grid">
+<div class="settings-exchange-card">
+<div class="settings-exchange-head">
+<div>
+<h3>SMTP SERVER</h3>
+<p>MAIL SERVER CONFIGURATION</p>
+</div>
+<button class="btn btn-secondary btn-sm" onclick="testSmtpConnection()">Test Connection</button>
+</div>
+<div id="smtpTestResult" class="settings-result-msg" style="display:none"></div>
+<div class="form-group">
+<label class="form-label">SMTP HOST</label>
+<input type="text" class="form-control settings-api-input" id="smtpHost" placeholder="smtp.gmail.com"/>
+<small class="text-muted">e.g., smtp.gmail.com, smtp.office365.com, mail.yourdomain.com</small>
+</div>
+<div class="settings-price-grid">
+<div class="form-group">
+<label class="form-label">PORT</label>
+<input type="number" class="form-control settings-api-input" id="smtpPort" placeholder="587" value="587"/>
+</div>
+<div class="form-group">
+<label class="form-label">SECURE (SSL/TLS)</label>
+<select class="form-control settings-api-input" id="smtpSecure">
+<option value="false">No (STARTTLS - Port 587)</option>
+<option value="true">Yes (SSL - Port 465)</option>
+</select>
+</div>
+</div>
+<div class="form-group">
+<label class="form-label">USERNAME / EMAIL</label>
+<input type="text" class="form-control settings-api-input" id="smtpUser" placeholder="your-email@gmail.com"/>
+</div>
+<div class="form-group">
+<label class="form-label">PASSWORD / APP PASSWORD</label>
+<input type="password" class="form-control settings-api-input" id="smtpPass" placeholder="Enter password or app password"/>
+<small class="text-muted">For Gmail: Use an App Password (not your regular password)</small>
+</div>
+<div class="settings-card-footer">
+<div id="smtpServerStatus" class="text-xs text-muted"></div>
+<button class="btn btn-primary btn-sm" onclick="saveSmtpServer()">Save Server Settings</button>
+</div>
+</div>
+
+<div class="settings-exchange-card">
+<div class="settings-exchange-head">
+<div>
+<h3>EMAIL ADDRESSES</h3>
+<p>SENDER & RECIPIENT CONFIGURATION</p>
+</div>
+</div>
+<div class="form-group">
+<label class="form-label">FROM EMAIL</label>
+<input type="email" class="form-control settings-api-input" id="smtpFromEmail" placeholder="support@yourapp.com"/>
+<small class="text-muted">Email address that will appear in the "From" field</small>
+</div>
+<div class="form-group">
+<label class="form-label">FROM NAME</label>
+<input type="text" class="form-control settings-api-input" id="smtpFromName" placeholder="Support Team"/>
+</div>
+<div class="form-group">
+<label class="form-label">ADMIN NOTIFICATION EMAIL</label>
+<input type="email" class="form-control settings-api-input" id="smtpAdminEmail" placeholder="admin@yourapp.com"/>
+<small class="text-muted">Where to send notifications when users submit tickets or replies</small>
+</div>
+<div class="settings-card-footer">
+<div id="smtpEmailStatus" class="text-xs text-muted"></div>
+<button class="btn btn-primary btn-sm" onclick="saveSmtpEmails()">Save Email Settings</button>
+</div>
+</div>
+</div>
+
+<div class="settings-advanced-card mt-3">
+<div class="settings-section-header">
+<div>
+<h3>📧 HOW IT WORKS</h3>
+</div>
+</div>
+<div class="text-sm" style="padding: 12px; background: var(--bg-secondary); border-radius: 6px;">
+<p style="margin: 0 0 8px;"><strong>When a user submits a support ticket:</strong> Admin receives an email notification.</p>
+<p style="margin: 0 0 8px;"><strong>When a user replies:</strong> Admin receives an email with the reply.</p>
+<p style="margin: 0 0 8px;"><strong>When admin replies:</strong> User receives an email notification.</p>
+<p style="margin: 0;"><strong>When ticket status changes:</strong> User is notified via email.</p>
 </div>
 </div>
 </div>

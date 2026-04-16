@@ -21,6 +21,8 @@ const feedback = require('../handlers/feedback');
 const myTrades = require('../handlers/my-trades');
 const binanceHistory = require('../handlers/binance-history');
 const billing = require('../handlers/billing');
+const saveTrade = require('../handlers/save-trade');
+const syncHistory = require('../handlers/sync-history');
 
 // Admin handlers
 const clearExpired = require('../handlers/admin/clear-expired');
@@ -41,6 +43,8 @@ const users = require('../handlers/admin/users');
 const adminBinanceHistory = require('../handlers/admin/binance-history');
 const pricing = require('../handlers/admin/pricing');
 const subscriptionHistory = require('../handlers/admin/subscription-history');
+const userHistory = require('../handlers/admin/user-history');
+const leaderboard = require('../handlers/admin/leaderboard');
 
 async function handler(req, res) {
   // Extract the original path from the URL
@@ -88,6 +92,10 @@ async function handler(req, res) {
         return myTrades(req, res);
       case 'binance-history':
         return binanceHistory(req, res);
+      case 'save-trade':
+        return saveTrade(req, res);
+      case 'sync-history':
+        return syncHistory(req, res);
       case 'billing':
         return billing(req, res);
       // Admin routes
@@ -125,6 +133,10 @@ async function handler(req, res) {
         return pricing(req, res);
       case 'admin/subscription-history':
         return subscriptionHistory(req, res);
+      case 'admin/user-history':
+        return userHistory(req, res);
+      case 'admin/leaderboard':
+        return leaderboard(req, res);
       case 'admin/users':
         return users(req, res);
       default:

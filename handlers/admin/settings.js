@@ -48,6 +48,7 @@ async function handler(req, res) {
       const action = req.body?.action;
       if (action === 'test-stripe')  return handleTestStripe(req, res);
       if (action === 'test-binance') return handleTestBinance(req, res);
+      if (action === 'test-smtp')    return handleTestSmtp(req, res);
       return handlePost(req, res);     // default = save
     }
     default:
@@ -71,6 +72,10 @@ async function handleGet(req, res) {
     const brandingDoc = await db.collection('system_config').doc('branding').get();
     const branding    = brandingDoc.exists ? brandingDoc.data() : {};
 
+    // SMTP doc
+    const smtpDoc = await db.collection('system_config').doc('smtp').get();
+    const smtp    = smtpDoc.exists ? smtpDoc.data() : {};
+
     // Env-level Stripe mode
     const envKey  = process.env.STRIPE_SECRET_KEY || '';
     const envMode = envKey.startsWith('sk_test') ? 'test'
@@ -87,6 +92,10 @@ async function handleGet(req, res) {
     const binanceTestSecretKey = decrypt(binance.testSecretKeyEncrypted) || '';
     const binanceLiveApiKey    = decrypt(binance.liveApiKeyEncrypted)    || '';
     const binanceLiveSecretKey = decrypt(binance.liveSecretKeyEncrypted) || '';
+
+    // Decrypt SMTP credentials for masking
+    const smtpUser = decrypt(smtp.userEncrypted) || smtp.user || '';
+    const smtpPass = decrypt(smtp.passEncrypted) || '';
 
     res.status(200).json({
       // Stripe
@@ -119,6 +128,19 @@ async function handleGet(req, res) {
         hasTestKeys: !!(binanceTestApiKey && binanceTestSecretKey),
         hasLiveKeys: !!(binanceLiveApiKey && binanceLiveSecretKey),
         marketType:  binance.marketType || 'USD_FUTURES'
+      },
+      // SMTP Email
+      smtp: {
+        enabled: smtp.enabled === true,
+        host: smtp.host || '',
+        port: smtp.port || 587,
+        secure: smtp.secure === true,
+        user: smtpUser,
+        userMasked: maskApiKey(smtpUser),
+        hasPassword: !!smtpPass,
+        fromEmail: smtp.fromEmail || '',
+        fromName: smtp.fromName || 'Support',
+        adminEmail: smtp.adminEmail || ''
       },
       updatedAt: stripe.updatedAt?.toDate ? stripe.updatedAt.toDate().toISOString() : null,
       updatedBy: stripe.updatedBy || null,
@@ -221,6 +243,56 @@ async function handleTestBinance(req, res) {
   }
 }
 
+// ── TEST SMTP ─────────────────────────────────────────────────────────────────
+
+async function handleTestSmtp(req, res) {
+  const { host, port, secure, user, pass, fromEmail } = req.body || {};
+  
+  if (!host || !user || !pass) {
+    return res.status(400).json({ error: 'Host, user, and password are required' });
+  }
+
+  try {
+    const nodemailer = require('nodemailer');
+    
+    const transporter = nodemailer.createTransport({
+      host,
+      port: parseInt(port) || 587,
+      secure: secure === true,
+      auth: { user, pass },
+      tls: { rejectUnauthorized: false }
+    });
+
+    // Verify connection
+    await transporter.verify();
+
+    // Optionally send test email
+    if (fromEmail) {
+      await transporter.sendMail({
+        from: `"SMTP Test" <${fromEmail}>`,
+        to: user,
+        subject: 'SMTP Test - Connection Successful',
+        text: 'If you received this email, your SMTP configuration is working correctly!',
+        html: '<h2>✅ SMTP Test Successful</h2><p>Your email configuration is working correctly.</p>'
+      });
+      return res.status(200).json({
+        success: true,
+        message: 'SMTP connection verified and test email sent!'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'SMTP connection verified successfully!'
+    });
+  } catch (err) {
+    return res.status(400).json({
+      success: false,
+      message: 'SMTP connection failed: ' + err.message
+    });
+  }
+}
+
 // ── SAVE (POST) ───────────────────────────────────────────────────────────────
 
 async function handlePost(req, res) {
@@ -297,12 +369,48 @@ async function handlePost(req, res) {
       await brandRef.set(brandUpdate, { merge: true });
     }
 
+    // ── SMTP / Email settings ───────────────────────────────────────────────
+    const {
+      smtpEnabled, smtpHost, smtpPort, smtpSecure,
+      smtpUser, smtpPass, smtpFromEmail, smtpFromName, smtpAdminEmail
+    } = body;
+
+    let hasSmtpChanges = false;
+    if (smtpHost !== undefined || smtpUser !== undefined || smtpEnabled !== undefined) {
+      const smtpRef = db.collection('system_config').doc('smtp');
+      const smtpUpdate = {
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedBy: req.user.uid
+      };
+
+      if (smtpEnabled !== undefined) smtpUpdate.enabled = smtpEnabled === true || smtpEnabled === 'true';
+      if (smtpHost !== undefined) smtpUpdate.host = smtpHost;
+      if (smtpPort !== undefined) smtpUpdate.port = parseInt(smtpPort) || 587;
+      if (smtpSecure !== undefined) smtpUpdate.secure = smtpSecure === true || smtpSecure === 'true';
+      if (smtpUser) smtpUpdate.userEncrypted = encrypt(smtpUser);
+      if (smtpPass) smtpUpdate.passEncrypted = encrypt(smtpPass);
+      if (smtpFromEmail !== undefined) smtpUpdate.fromEmail = smtpFromEmail;
+      if (smtpFromName !== undefined) smtpUpdate.fromName = smtpFromName;
+      if (smtpAdminEmail !== undefined) smtpUpdate.adminEmail = smtpAdminEmail;
+
+      hasSmtpChanges = Object.keys(smtpUpdate).length > 2;
+      if (hasSmtpChanges) {
+        await smtpRef.set(smtpUpdate, { merge: true });
+        // Clear email module cache so it picks up new settings
+        try {
+          const emailModule = require('../../lib/email');
+          if (emailModule.clearCache) emailModule.clearCache();
+        } catch (e) { /* ignore if module not loaded */ }
+      }
+    }
+
     // ── Audit log ───────────────────────────────────────────────────────────
     await db.collection('admin_logs').add({
       action: 'update_settings',
       sections: [
         Object.keys(stripeUpdate).length > 2 ? 'stripe' : null,
-        hasBinanceChanges ? 'binance' : null
+        hasBinanceChanges ? 'binance' : null,
+        hasSmtpChanges ? 'smtp' : null
       ].filter(Boolean),
       performedBy: req.user.uid,
       timestamp: admin.firestore.FieldValue.serverTimestamp()

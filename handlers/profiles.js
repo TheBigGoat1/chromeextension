@@ -50,7 +50,8 @@ async function handleGet(req, res, uid) {
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
         hasApiKey: !!data.apiKeyEncrypted,
-        hasSecretKey: !!data.secretKeyEncrypted
+        hasSecretKey: !!data.secretKeyEncrypted,
+        binanceUid: data.binanceUid || null
       };
       
       if (includeKeys) {
@@ -75,12 +76,12 @@ async function handleGet(req, res, uid) {
 
 /**
  * POST /api/profiles - Create or update profile with API keys
- * Body: { id?, name, type, apiKey?, secretKey? }
+ * Body: { id?, name, type, apiKey?, secretKey?, binanceUid? }
  * API keys are encrypted before storage
  */
 async function handlePost(req, res, uid) {
   try {
-    const { id, name, type, apiKey, secretKey } = req.body || {};
+    const { id, name, type, apiKey, secretKey, binanceUid } = req.body || {};
 
     if (!name || name.trim().length < 1) {
       return res.status(400).json({ error: 'Profile name is required' });
@@ -101,6 +102,20 @@ async function handlePost(req, res, uid) {
 
     const profilesRef = db.collection('users').doc(uid).collection('profiles');
 
+    // Check for duplicate Binance account (same UID = same Binance account)
+    if (binanceUid) {
+      const existingSnap = await profilesRef.where('binanceUid', '==', binanceUid).get();
+      const duplicates = existingSnap.docs.filter(doc => doc.id !== id);
+      if (duplicates.length > 0) {
+        const dupName = duplicates[0].data().name;
+        return res.status(409).json({
+          error: `This Binance account is already connected as "${dupName}". Each profile must use a different Binance account or sub-account.`,
+          duplicateProfileId: duplicates[0].id,
+          duplicateProfileName: dupName
+        });
+      }
+    }
+
     // Prepare profile data
     const profileData = {
       name: name.trim(),
@@ -108,6 +123,11 @@ async function handlePost(req, res, uid) {
       enabled: true,
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     };
+
+    // Store Binance UID for duplicate detection
+    if (binanceUid) {
+      profileData.binanceUid = binanceUid;
+    }
 
     // Encrypt API keys if provided
     if (apiKey) {
@@ -130,7 +150,8 @@ async function handlePost(req, res, uid) {
 
       return res.status(200).json({ 
         message: 'Profile updated', 
-        profile: { id, name: name.trim(), type, hasApiKey: !!apiKey, hasSecretKey: !!secretKey } 
+        profile: { id, name: name.trim(), type, hasApiKey: !!apiKey, hasSecretKey: !!secretKey, binanceUid: binanceUid || null },
+        profileId: id
       });
     } else {
       // Create new - check limit
@@ -146,7 +167,8 @@ async function handlePost(req, res, uid) {
 
       return res.status(201).json({ 
         message: 'Profile created', 
-        profile: { id: newRef.id, name: name.trim(), type, enabled: true, hasApiKey: !!apiKey, hasSecretKey: !!secretKey } 
+        profile: { id: newRef.id, name: name.trim(), type, enabled: true, hasApiKey: !!apiKey, hasSecretKey: !!secretKey, binanceUid: binanceUid || null },
+        profileId: newRef.id
       });
     }
   } catch (error) {
@@ -190,7 +212,7 @@ async function handlePatch(req, res, uid) {
 }
 
 /**
- * DELETE /api/profiles?id=xxx - Delete a profile
+ * DELETE /api/profiles?id=xxx - Delete a profile and all related data
  */
 async function handleDelete(req, res, uid) {
   try {
@@ -200,16 +222,52 @@ async function handleDelete(req, res, uid) {
       return res.status(400).json({ error: 'Profile ID is required' });
     }
 
-    const docRef = db.collection('users').doc(uid).collection('profiles').doc(profileId);
+    const userRef = db.collection('users').doc(uid);
+    const docRef = userRef.collection('profiles').doc(profileId);
     const doc = await docRef.get();
     
     if (!doc.exists) {
       return res.status(404).json({ error: 'Profile not found' });
     }
 
-    await docRef.delete();
+    const batch = db.batch();
+    
+    // Delete the profile
+    batch.delete(docRef);
+    
+    // Delete related syncs (docs with this profileId)
+    const syncsSnap = await userRef.collection('syncs')
+      .where('profileId', '==', profileId).get();
+    syncsSnap.docs.forEach(syncDoc => {
+      batch.delete(syncDoc.ref);
+    });
+    
+    // Delete related trades (docs with this profileId)
+    const tradesSnap = await userRef.collection('trades')
+      .where('profileId', '==', profileId).get();
+    tradesSnap.docs.forEach(tradeDoc => {
+      batch.delete(tradeDoc.ref);
+    });
+    
+    // Delete related history entries (income_profileId, trades_profileId, etc.)
+    const historySnap = await userRef.collection('history').get();
+    historySnap.docs.forEach(histDoc => {
+      const data = histDoc.data();
+      // Check if this history doc belongs to this profile
+      if (data.profileId === profileId || 
+          histDoc.id.includes(`_${profileId}_`) || 
+          histDoc.id.endsWith(`_${profileId}`)) {
+        batch.delete(histDoc.ref);
+      }
+    });
+    
+    await batch.commit();
 
-    return res.status(200).json({ message: 'Profile deleted' });
+    return res.status(200).json({ 
+      message: 'Profile and related data deleted',
+      deletedSyncs: syncsSnap.size,
+      deletedTrades: tradesSnap.size
+    });
   } catch (error) {
     console.error('Delete profile error:', error);
     return res.status(500).json({ error: 'Failed to delete profile' });

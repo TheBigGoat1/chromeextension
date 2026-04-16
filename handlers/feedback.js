@@ -7,6 +7,7 @@ const corsMiddleware = require('../lib/cors');
 const { authMiddleware } = require('../lib/auth');
 const { db } = require('../lib/firebase');
 const admin = require('firebase-admin');
+const { notifyAdminNewTicket, notifyAdminReply, notifyUserReply, notifyUserStatusChange } = require('../lib/email');
 
 async function handler(req, res) {
   const { uid, email } = req.user;
@@ -110,11 +111,27 @@ async function handlePost(req, res, uid, email) {
       }
 
       await db.collection('feedback').doc(id).update(update);
+      
+      // Send email notification
+      if (isAdmin) {
+        // Admin replied - notify user
+        notifyUserReply(d.email, id, d.subject, reply.trim().slice(0, 500)).catch(err => 
+          console.error('Email notification failed:', err.message));
+      } else {
+        // User replied - notify admin
+        notifyAdminReply(email, id, d.subject, reply.trim().slice(0, 500)).catch(err => 
+          console.error('Email notification failed:', err.message));
+      }
+      
       return res.status(200).json({ success: true, message: 'Reply sent' });
     }
 
     // Admin updating status only
     if (id && status && isAdmin) {
+      const doc = await db.collection('feedback').doc(id).get();
+      if (!doc.exists) return res.status(404).json({ error: 'Ticket not found' });
+      const d = doc.data();
+      
       const update = { 
         status,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
@@ -125,6 +142,11 @@ async function handlePost(req, res, uid, email) {
         update.userUnread = true; // Notify user of resolution
       }
       await db.collection('feedback').doc(id).update(update);
+      
+      // Email user about status change
+      notifyUserStatusChange(d.email, id, d.subject, status).catch(err => 
+        console.error('Email notification failed:', err.message));
+      
       return res.status(200).json({ success: true, message: 'Status updated' });
     }
 
@@ -150,6 +172,15 @@ async function handlePost(req, res, uid, email) {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
+
+    // Email admin about new ticket
+    notifyAdminNewTicket(
+      email, 
+      ticketRef.id, 
+      (subject || '').trim().slice(0, 200) || 'No Subject', 
+      fbType, 
+      message.trim().slice(0, 500)
+    ).catch(err => console.error('Email notification failed:', err.message));
 
     res.status(201).json({ success: true, message: 'Ticket submitted', ticketId: ticketRef.id });
   } catch (err) {

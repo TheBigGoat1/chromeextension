@@ -37,10 +37,15 @@ const adminSettings   = require('./handlers/admin/settings');
 const adminDeleteProfile = require('./handlers/admin/delete-profile');
 const adminPricing = require('./handlers/admin/pricing');
 const adminSubHistory = require('./handlers/admin/subscription-history');
+const adminUserHistory = require('./handlers/admin/user-history');
+const adminLeaderboard = require('./handlers/admin/leaderboard');
 const binanceHistory = require('./handlers/binance-history');
 const adminBinanceHistory = require('./handlers/admin/binance-history');
 const feedback = require('./handlers/feedback');
 const billing = require('./handlers/billing');
+const myTrades = require('./handlers/my-trades');
+const syncHistory = require('./handlers/sync-history');
+const saveTrade = require('./handlers/save-trade');
 
 // Serve built web UI from public/
 app.use(express.static(path.join(__dirname, 'public')));
@@ -89,10 +94,17 @@ app.delete('/api/admin/delete-profile', adminDeleteProfile);
 app.get('/api/admin/pricing', adminPricing);
 app.post('/api/admin/pricing', adminPricing);
 app.get('/api/admin/subscription-history', adminSubHistory);
+app.get('/api/admin/user-history', adminUserHistory);
+app.get('/api/admin/leaderboard', adminLeaderboard);
 
 // Billing
 app.get('/api/billing', billing);
 app.post('/api/billing', billing);
+
+// Trade History
+app.get('/api/my-trades', myTrades);
+app.post('/api/sync-history', syncHistory);
+app.post('/api/save-trade', saveTrade);
 
 // Binance History
 app.post('/api/binance-history', binanceHistory);

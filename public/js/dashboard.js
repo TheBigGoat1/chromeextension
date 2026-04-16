@@ -6,18 +6,45 @@ let tradeMode='paper'; // paper | live
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 (async()=>{try{await initFirebase();const u=await requireAuth();userData=u;
-document.getElementById('userName').textContent=u.displayName||u.email.split('@')[0];
-document.getElementById('userAvatar').textContent=avatarInitials(u.displayName,u.email);
+monitorSession(); // Monitor for session expiry/logout
+const userNameEl=document.getElementById('userName');if(userNameEl)userNameEl.textContent=u.displayName||u.email.split('@')[0];
+const userAvatarEl=document.getElementById('userAvatar');if(userAvatarEl)userAvatarEl.textContent=avatarInitials(u.displayName,u.email);
+updateDropdownUserInfo(u); // Update avatar dropdown
 initNav();await loadAll();document.getElementById('pageLoader').style.display='none'}catch(e){document.getElementById('pageLoader').innerHTML=`<div class="empty-state"><p style="color:var(--danger)">${esc(e.message)}</p><a href="/login.html" class="btn btn-primary btn-sm mt-2">Login</a></div>`}})();
 
-function initNav(){document.querySelectorAll('.nav-item[data-section]').forEach(n=>{n.addEventListener('click',()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));n.classList.add('active');const s=n.dataset.section;document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));const el=document.getElementById('section-'+s);if(el)el.classList.add('active');document.getElementById('topbarTitle').textContent=n.textContent.trim()})})}
+function initNav(){
+  // Navigate to section function
+  function navigateToSection(sectionName, updateHash=true){
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    const navItem=document.querySelector(`.nav-item[data-section="${sectionName}"]`);
+    if(navItem)navItem.classList.add('active');
+    document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+    const el=document.getElementById('section-'+sectionName);
+    if(el)el.classList.add('active');
+    const tt=document.getElementById('topbarTitle');
+    if(tt&&navItem)tt.textContent=navItem.textContent.trim();
+    if(updateHash)window.location.hash=sectionName;
+  }
+  // Click handlers
+  document.querySelectorAll('.nav-item[data-section]').forEach(n=>{
+    n.addEventListener('click',()=>navigateToSection(n.dataset.section));
+  });
+  // Restore section from hash on load
+  const hash=window.location.hash.replace('#','');
+  if(hash){const validSection=document.getElementById('section-'+hash);if(validSection)navigateToSection(hash,false)}
+  // Handle hash change (browser back/forward)
+  window.addEventListener('hashchange',()=>{
+    const newHash=window.location.hash.replace('#','');
+    if(newHash){const validSection=document.getElementById('section-'+newHash);if(validSection)navigateToSection(newHash,false)}
+  });
+}
 
 async function loadAll(){
 try{
 const[profR,subR]=await Promise.all([apiCall('GET','/profiles'),apiCall('POST','/verify-subscription',{})]);
 myProfiles=profR.profiles||[];
 document.getElementById('profileCount').textContent=myProfiles.length;
-renderProfiles();renderOverview(subR);renderSubInfo(subR);renderSettings();
+renderProfiles();renderOverview(subR);renderSubInfoFallback(subR);renderSettings();
 // Load trades
 await loadMyTrades();
 }catch(e){showToast(e.message,'error')}}
@@ -71,7 +98,7 @@ c.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minm
 // ═══════════════════════════════════════════════════════════════════════════
 function renderProfiles(){
 const c=document.getElementById('profileList');
-if(!myProfiles.length){c.innerHTML='<div class="empty-state"><p>No API profiles yet. Add one to get started!</p></div>';return}
+if(!myProfiles.length){c.innerHTML='<div class="empty-state"><p>No profiles yet. Add profiles from the Chrome extension.</p></div>';return}
 c.innerHTML=myProfiles.map(p=>`<div class="profile-card">
 <div class="profile-card-head">
 <div class="profile-card-avatar ${p.type}">${p.type==='live'?'L':'T'}</div>
@@ -83,35 +110,14 @@ c.innerHTML=myProfiles.map(p=>`<div class="profile-card">
 </div>
 <div class="profile-card-api">API: ${esc(p.apiKeyMasked||'••••••••')}</div>
 <div class="profile-card-actions">
-<button class="btn btn-ghost btn-sm" onclick="toggleProfile('${p.id}',${!p.enabled})">${p.enabled?'Disable':'Enable'}</button>
-<button class="btn btn-ghost btn-sm" onclick="editProfile('${p.id}')">✎ Edit</button>
-<button class="btn btn-ghost btn-sm text-danger" onclick="deleteProfile('${p.id}')">🗑</button>
+<button class="btn btn-ghost btn-sm text-danger" onclick="deleteProfile('${p.id}')">🗑 Delete</button>
 </div>
 </div>`).join('');
 const max=5;const live=myProfiles.filter(p=>p.type==='live').length;
-document.getElementById('profileLimitInfo').textContent=`${myProfiles.length}/${max} profiles · ${live} live accounts`}
+document.getElementById('profileLimitInfo').textContent=`${myProfiles.length}/${max} profiles · ${live} live accounts · Managed from extension`}
 
-function openProfileModal(id){
-document.getElementById('profileModalTitle').textContent=id?'Edit Profile':'Add API Profile';
-document.getElementById('profileModalId').value=id||'';
-if(id){const p=myProfiles.find(x=>x.id===id);if(p){document.getElementById('profName').value=p.name;document.getElementById('profType').value=p.type;document.getElementById('profApiKey').value='';document.getElementById('profSecretKey').value='';document.getElementById('profApiKey').placeholder=p.apiKeyMasked||'Enter new key';}
-}else{['profName','profApiKey','profSecretKey'].forEach(x=>document.getElementById(x).value='');document.getElementById('profType').value='testnet'}
-document.getElementById('profileModalAlert').style.display='none';
-openModal('profileModal')}
-
-function editProfile(id){openProfileModal(id)}
-
-async function saveProfile(){
-const btn=document.getElementById('saveProfileBtn');btn.disabled=true;btn.textContent='Saving…';
-const id=document.getElementById('profileModalId').value;
-const body={name:document.getElementById('profName').value,type:document.getElementById('profType').value};
-const ak=document.getElementById('profApiKey').value;if(ak)body.apiKey=ak;
-const sk=document.getElementById('profSecretKey').value;if(sk)body.secretKey=sk;
-if(id)body.id=id;
-try{await apiCall('POST','/profiles',body);showToast(id?'Profile updated':'Profile created','success');closeModal('profileModal');await refreshProfiles()}catch(e){const a=document.getElementById('profileModalAlert');a.textContent=e.message;a.className='alert alert-danger';a.style.display='block'}finally{btn.disabled=false;btn.textContent='Save'}}
-
-async function toggleProfile(id,enabled){
-try{await apiCall('PATCH','/profiles',{id,enabled});showToast(`Profile ${enabled?'enabled':'disabled'}`,'success');await refreshProfiles()}catch(e){showToast(e.message,'error')}}
+// Profile management is handled exclusively from the Chrome extension.
+// Dashboard only displays profiles in read-only mode.
 
 async function deleteProfile(id){
 if(!confirm('Delete this profile? API keys will be permanently removed.'))return;
@@ -121,149 +127,200 @@ async function refreshProfiles(){
 try{const r=await apiCall('GET','/profiles');myProfiles=r.profiles||[];document.getElementById('profileCount').textContent=myProfiles.length;renderProfiles()}catch(e){showToast(e.message,'error')}}
 
 // ═══════════════════════════════════════════════════════════════════════════
-// TRADES - Binance Live Data Viewer
+// TRADES - Firebase Synced History Viewer (Profile Cards → Detail View)
 // ═══════════════════════════════════════════════════════════════════════════
-let selectedTradeProfile=null;
-let selectedTradeMarket='spot';
-let selectedTradeAction='orders';
+let historyTab='executions';
+let historyData={trades:[],history:[],syncs:[]};
+let selectedProfileId=null;
+let selectedProfileName=null;
 
-function renderTradesProfileGrid(){
-const c=document.getElementById('tradesProfileGrid');
-if(!myProfiles.length){
-c.innerHTML='<div class="empty-state"><p>No API profiles configured. Go to API Profiles to add one.</p></div>';
-return}
-c.innerHTML=myProfiles.map(p=>`<div class="trades-profile-card">
-<div class="trades-profile-card-head">
-<div class="trades-profile-avatar ${p.type}">${p.type==='live'?'L':'T'}</div>
-<div class="trades-profile-info">
-<div class="trades-profile-name">${esc(p.name)}</div>
-<div class="trades-profile-type">${p.type==='live'?'Live Trading':'Testnet (Paper)'}</div>
+async function loadMyTrades(){renderHistoryProfileCards()}
+function renderMyTrades(){renderHistoryProfileCards()}
+
+function renderHistoryProfileCards(){
+const c=document.getElementById('historyProfileCards');
+if(!myProfiles.length){c.innerHTML='<div class="empty-state"><p>No profiles yet. Add profiles from the Chrome extension to sync trade history.</p></div>';return}
+// Render cards immediately with basic info, then enrich with sync data
+renderProfileCardsWithSync(c,{});
+// Load sync summaries in background and re-render
+loadSyncSummaries().then(syncMap=>{renderProfileCardsWithSync(c,syncMap)}).catch(e=>{console.error('Sync summaries error:',e)})}
+
+function renderProfileCardsWithSync(c,syncMap){
+c.innerHTML=myProfiles.map(p=>{
+const sync=syncMap[p.id]||null;
+const hasData=sync&&(sync.incomeCount>0||sync.tradesCount>0||sync.ordersCount>0);
+const syncTime=sync?(sync.syncedAt||sync.createdAt):null;
+const symbols=(sync?.tradedSymbols||[]).slice(0,3).join(', ');
+return`<div class="profile-card history-profile-card" onclick="openProfileHistory('${esc(p.id)}','${esc(p.name)}')" style="cursor:pointer;transition:transform 0.15s,box-shadow 0.15s">
+<div class="profile-card-head">
+<div class="profile-card-avatar ${p.type}">${p.type==='live'?'L':'T'}</div>
+<div class="profile-card-info">
+<div class="profile-card-name">${esc(p.name)}</div>
+<div class="profile-card-type">${p.type==='live'?'Live Trading':'Testnet'}</div>
 </div>
-<span class="badge ${p.enabled?'badge-success':'badge-muted'}">${p.enabled?'Active':'Off'}</span>
+<span class="badge ${hasData?'badge-success':'badge-muted'}">${hasData?'Has Data':'No Data'}</span>
 </div>
-<div class="trades-profile-api">API: ${esc(p.apiKeyMasked||'Not configured')}</div>
-<button class="btn btn-primary trades-profile-btn" onclick="openTradesViewer('${p.id}')">
-<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-View Trade History
-</button>
-</div>`).join('')}
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px">
+<div class="text-center"><div class="text-sm fw-600">${sync?.incomeCount||0}</div><div class="text-xs text-muted">Income</div></div>
+<div class="text-center"><div class="text-sm fw-600">${sync?.tradesCount||0}</div><div class="text-xs text-muted">Trades</div></div>
+<div class="text-center"><div class="text-sm fw-600">${sync?.ordersCount||0}</div><div class="text-xs text-muted">Orders</div></div>
+</div>
+${symbols?`<div class="text-xs text-muted mt-1" style="margin-top:6px">Symbols: ${esc(symbols)}${(sync?.tradedSymbols||[]).length>3?' …':''}</div>`:''}
+${syncTime?`<div class="text-xs text-muted" style="margin-top:4px">Last sync: ${formatDateTime(syncTime)}</div>`:'<div class="text-xs text-muted" style="margin-top:4px">Not synced yet</div>'}
+</div>`}).join('')}
 
-function openTradesViewer(profileId){
-const profile=myProfiles.find(p=>p.id===profileId);
-if(!profile){showToast('Profile not found','error');return}
-selectedTradeProfile=profile;
-selectedSymbol='';
-document.getElementById('tradeSymbolFilter').value='';
-// Update viewer header
-document.getElementById('viewerProfileName').textContent=profile.name;
-document.getElementById('viewerProfileType').textContent=profile.type==='live'?'Live Trading':'Testnet (Paper)';
-document.getElementById('viewerAvatar').textContent=profile.type==='live'?'L':'T';
-document.getElementById('viewerAvatar').style.background=profile.type==='live'?'linear-gradient(135deg,var(--danger),#c53030)':'linear-gradient(135deg,var(--primary),#4a7090)';
-// Show viewer, update UI
-document.getElementById('tradesProfileGrid').classList.add('hidden');
-document.getElementById('tradesViewer').classList.remove('hidden');
-// Reset to defaults
-selectTradeMarket('spot');
-selectTradeAction('orders');
-document.getElementById('tradesResults').innerHTML='<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>';
-document.getElementById('tradesWhitelistWarning').classList.add('hidden');
-// Pre-fetch symbols
-fetchSymbols()}
-
-function closeTradesViewer(){
-selectedTradeProfile=null;
-selectedSymbol='';
-document.getElementById('tradeSymbolFilter').value='';
-document.getElementById('tradesViewer').classList.add('hidden');
-document.getElementById('tradesProfileGrid').classList.remove('hidden')}
-
-function selectTradeMarket(market){
-selectedTradeMarket=market;
-selectedSymbol='';
-document.getElementById('tradeSymbolFilter').value='';
-document.querySelectorAll('.trades-market-tab').forEach(t=>{
-t.classList.toggle('active',t.dataset.market===market)});
-// Positions only for futures
-const posTab=document.querySelector('[data-action="positions"]');
-if(market==='spot'){
-if(selectedTradeAction==='positions')selectTradeAction('orders');
-posTab.style.display='none'}else{posTab.style.display=''}
-document.getElementById('tradesResults').innerHTML='<div class="empty-state"><p>Select a symbol and click Fetch Data</p></div>';
-// Pre-fetch symbols for new market
-fetchSymbols(true)}
-
-function selectTradeAction(action){
-selectedTradeAction=action;
-document.querySelectorAll('.trades-action-tab').forEach(t=>{
-t.classList.toggle('active',t.dataset.action===action)});
-// Show/hide symbol filter based on action
-const symbolInput=document.getElementById('tradeSymbolFilter');
-if(action==='orders'||action==='positions'){
-symbolInput.placeholder='Search symbol (optional)'}
-else{
-symbolInput.placeholder='Search symbol (required)'}
-// Auto-fetch if we already have a symbol selected
-if(selectedSymbol){
-fetchBinanceData()}
-else{
-document.getElementById('tradesResults').innerHTML='<div class="empty-state"><p>'+
-(action==='positions'?'Click Fetch Data to view positions':'Select a symbol to view data')+'</p></div>'}}
-
-async function fetchBinanceData(){
-if(!selectedTradeProfile){showToast('No profile selected','error');return}
-const symbol=selectedSymbol||(document.getElementById('tradeSymbolFilter').value||'').trim().toUpperCase();
-// Validate symbol requirement
-if((selectedTradeAction==='trades'||selectedTradeAction==='allOrders')&&!symbol){
-showToast('Please select a symbol first','warning');
-document.getElementById('tradeSymbolFilter').focus();
-return}
-const resultsEl=document.getElementById('tradesResults');
-const warningEl=document.getElementById('tradesWhitelistWarning');
-resultsEl.innerHTML='<div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Connecting to Binance...</p></div>';
-warningEl.classList.add('hidden');
+async function loadSyncSummaries(){
 try{
-const r=await apiCall('POST','/binance-history',{
-profileId:selectedTradeProfile.id,
-market:selectedTradeMarket,
-action:selectedTradeAction,
-symbol:symbol||undefined,
-limit:100});
-if(!r.success){
-if(r.ipWhitelistRequired){
-warningEl.classList.remove('hidden');
-document.getElementById('whitelistMessage').textContent=r.error.replace('IP_WHITELIST_ERROR:','').trim();
-resultsEl.innerHTML='<div class="empty-state"><p class="text-danger">IP whitelist error. See warning above.</p></div>';
-return}
-// Show Binance error clearly
-resultsEl.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:400px">
-<strong>Binance Error</strong>
-<p class="text-sm mt-1">${esc(r.error)}</p>
-</div></div>`;
-return}
-renderBinanceResults(r.data,r.action)}
-catch(e){
-resultsEl.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:400px">
-<strong>Connection Error</strong>
-<p class="text-sm mt-1">${esc(e.message)}</p>
-</div></div>`}}
+const r=await apiCall('GET','/my-trades?type=syncs&limit=50');
+const syncs=r.syncs||[];
+const map={};
+syncs.forEach(s=>{
+if(s.profileId&&!map[s.profileId])map[s.profileId]=s;
+else if(s.profileId&&s.syncedAt>map[s.profileId].syncedAt)map[s.profileId]=s});
+return map}catch(e){console.error('Load sync summaries error:',e);return{}}}
 
-function renderBinanceResults(data,action){
-const c=document.getElementById('tradesResults');
-if(!data||!data.length){
-c.innerHTML='<div class="empty-state"><p>No data found</p></div>';return}
-if(action==='orders'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${data.map(o=>`<tr>
-<td class="text-sm fw-600">${esc(o.symbol)}</td>
-<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${o.side}</span></td>
-<td class="text-xs">${esc(o.type)}</td>
-<td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
-<td class="text-sm">${o.origQty}</td>
-<td class="text-sm">${o.executedQty||0}</td>
-<td><span class="badge badge-primary">${o.status}</span></td>
-<td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
+async function openProfileHistory(profileId,profileName){
+selectedProfileId=profileId;
+selectedProfileName=profileName;
+const profile=myProfiles.find(p=>p.id===profileId);
+
+// Update detail header
+const avatar=document.getElementById('detailProfileAvatar');
+avatar.textContent=profile?.type==='live'?'L':'T';
+avatar.className='profile-card-avatar '+(profile?.type||'testnet');
+document.getElementById('detailProfileName').textContent=profileName||'Profile';
+const typeBadge=document.getElementById('detailProfileType');
+typeBadge.textContent=profile?.type==='live'?'Live':'Testnet';
+typeBadge.className='badge '+(profile?.type==='live'?'badge-warning':'badge-muted');
+
+// Switch views
+document.getElementById('historyProfilesView').style.display='none';
+document.getElementById('historyDetailView').style.display='block';
+
+// Reset to executions tab
+historyTab='executions';
+document.querySelectorAll('#historyTabs .trades-action-tab').forEach(t=>{
+t.classList.toggle('active',t.dataset.htab==='executions')});
+
+// Load data for this profile
+await loadProfileHistory(profileId)}
+
+function backToProfileCards(){
+selectedProfileId=null;
+selectedProfileName=null;
+document.getElementById('historyProfilesView').style.display='block';
+document.getElementById('historyDetailView').style.display='none';
+renderHistoryProfileCards()}
+
+async function refreshProfileHistory(){
+if(!selectedProfileId)return;
+await loadProfileHistory(selectedProfileId)}
+
+async function loadProfileHistory(profileId){
+const c=document.getElementById('historyResults');
+c.innerHTML='<div class="empty-state"><div class="spinner"></div><p class="text-sm text-muted mt-2">Loading history...</p></div>';
+try{
+const pq=profileId?`&profileId=${encodeURIComponent(profileId)}`:'';
+const[tR,hR,sR]=await Promise.all([
+apiCall('GET','/my-trades?type=trades&limit=200'+pq),
+apiCall('GET','/my-trades?type=history&limit=200'+pq),
+apiCall('GET','/my-trades?type=syncs&limit=50'+pq)]);
+historyData.trades=tR.trades||[];
+historyData.history=hR.history||[];
+historyData.syncs=sR.syncs||[];
+// Update last sync time
+const latest=historyData.syncs[0];
+const el=document.getElementById('detailLastSync');
+if(latest&&latest.syncedAt){el.textContent='Last sync: '+formatDateTime(latest.syncedAt)}
+else if(latest&&latest.createdAt){el.textContent='Last sync: '+formatDateTime(latest.createdAt)}
+else{el.textContent='No sync data'}
+renderHistoryTab()}
+catch(e){
+c.innerHTML=`<div class="empty-state"><div class="alert alert-danger" style="text-align:left;max-width:500px"><strong>Error loading history</strong><p class="text-sm mt-1">${esc(e.message)}</p></div></div>`}}
+
+function switchHistoryTab(tab){
+historyTab=tab;
+document.querySelectorAll('#historyTabs .trades-action-tab').forEach(t=>{
+t.classList.toggle('active',t.dataset.htab===tab)});
+renderHistoryTab()}
+
+function renderHistoryTab(){
+const c=document.getElementById('historyResults');
+if(historyTab==='executions')renderExecutions(c);
+else if(historyTab==='income')renderIncomeHistory(c);
+else if(historyTab==='orders')renderOrderHistory(c);
+else if(historyTab==='positions')renderPositionHistory(c);
+else if(historyTab==='syncs')renderSyncStatus(c)}
+
+function renderExecutions(c){
+const trades=historyData.trades;
+if(!trades.length){c.innerHTML='<div class="empty-state"><p>No trade executions synced yet. Execute trades from the extension to see them here.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+<th>Profile</th><th>Symbol</th><th>Side</th><th>Market</th><th>Price</th><th>Qty</th><th>Leverage</th><th>Time</th>
+</tr></thead><tbody>${trades.map(t=>`<tr>
+<td class="text-sm">${esc(t.profileName||t.profileId||'—')}</td>
+<td class="text-sm fw-600">${esc(t.symbol||'—')}</td>
+<td><span class="badge ${t.side==='BUY'?'badge-success':'badge-danger'}">${esc(t.side||'—')}</span></td>
+<td class="text-xs">${esc(t.marketType||'—')}</td>
+<td class="text-sm">${t.entryPrice!=null?Number(t.entryPrice).toFixed(4):'Market'}</td>
+<td class="text-sm">${t.quantity!=null?t.quantity:'—'}</td>
+<td class="text-sm">${t.leverage||1}x</td>
+<td class="text-xs text-muted">${formatDateTime(t.executedAt||t.createdAt)}</td>
 </tr>`).join('')}</tbody></table></div>`}
-else if(action==='positions'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Size</th><th>Entry Price</th><th>Mark Price</th><th>Unrealized PnL</th><th>Leverage</th></tr></thead><tbody>${data.map(p=>{
+
+function renderIncomeHistory(c){
+// Collect all income records from history docs
+const incomeDocs=historyData.history.filter(h=>h.type==='income');
+const records=[];
+incomeDocs.forEach(d=>{if(Array.isArray(d.records))records.push(...d.records)});
+if(!records.length){c.innerHTML='<div class="empty-state"><p>No income/PnL data synced yet.</p></div>';return}
+// Sort by time desc
+records.sort((a,b)=>(b.time||0)-(a.time||0));
+c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+<th>Symbol</th><th>Type</th><th>Income</th><th>Asset</th><th>Time</th>
+</tr></thead><tbody>${records.slice(0,200).map(r=>{
+const amt=parseFloat(r.income||0);
+return`<tr>
+<td class="text-sm fw-600">${esc(r.symbol||'—')}</td>
+<td class="text-xs">${esc(r.incomeType||r.type||'—')}</td>
+<td class="text-sm ${amt>=0?'text-success':'text-danger'}">${amt>=0?'+':''}${amt.toFixed(4)}</td>
+<td class="text-xs">${esc(r.asset||'—')}</td>
+<td class="text-xs text-muted">${formatDateTime(r.time)}</td>
+</tr>`}).join('')}</tbody></table></div>`}
+
+function renderOrderHistory(c){
+const orderDocs=historyData.history.filter(h=>h.type==='binance_orders');
+const tradeDocs=historyData.history.filter(h=>h.type==='binance_trades');
+const records=[];
+orderDocs.forEach(d=>{if(Array.isArray(d.records))records.push(...d.records.map(r=>({...r,_src:'order'})))});
+tradeDocs.forEach(d=>{if(Array.isArray(d.records))records.push(...d.records.map(r=>({...r,_src:'trade'})))});
+if(!records.length){c.innerHTML='<div class="empty-state"><p>No order/trade data synced yet.</p></div>';return}
+records.sort((a,b)=>(b.time||b.updateTime||0)-(a.time||a.updateTime||0));
+c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+<th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th>
+</tr></thead><tbody>${records.slice(0,200).map(o=>{
+const side=o.side||(o.isBuyer?'BUY':'SELL');
+return`<tr>
+<td class="text-sm fw-600">${esc(o.symbol||'—')}</td>
+<td><span class="badge ${side==='BUY'?'badge-success':'badge-danger'}">${side}</span></td>
+<td class="text-xs">${esc(o.type||o._src||'—')}</td>
+<td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
+<td class="text-sm">${o.origQty||o.qty||'—'}</td>
+<td class="text-sm">${o.executedQty||o.qty||'—'}</td>
+<td><span class="badge ${o.status==='FILLED'?'badge-success':o.status==='CANCELED'?'badge-muted':'badge-primary'}">${esc(o.status||'filled')}</span></td>
+<td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
+</tr>`}).join('')}</tbody></table></div>`}
+
+function renderPositionHistory(c){
+const posDocs=historyData.history.filter(h=>h.type==='binance_positions');
+const records=[];
+posDocs.forEach(d=>{if(Array.isArray(d.records))records.push(...d.records)});
+// Filter out zero-size positions
+const active=records.filter(p=>parseFloat(p.positionAmt||0)!==0);
+if(!active.length){c.innerHTML='<div class="empty-state"><p>No open positions in synced data.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+<th>Symbol</th><th>Side</th><th>Size</th><th>Entry Price</th><th>Mark Price</th><th>Unrealized PnL</th><th>Leverage</th>
+</tr></thead><tbody>${active.map(p=>{
 const pnl=parseFloat(p.unRealizedProfit||0);
 const side=parseFloat(p.positionAmt)>0?'LONG':'SHORT';
 return`<tr>
@@ -275,145 +332,22 @@ return`<tr>
 <td class="text-sm ${pnl>=0?'text-success':'text-danger'}">${pnl>=0?'+':''}${pnl.toFixed(4)}</td>
 <td class="text-sm">${p.leverage}x</td>
 </tr>`}).join('')}</tbody></table></div>`}
-else if(action==='trades'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Price</th><th>Qty</th><th>Quote Qty</th><th>Commission</th><th>Time</th></tr></thead><tbody>${data.map(t=>`<tr>
-<td class="text-sm fw-600">${esc(t.symbol)}</td>
-<td><span class="badge ${t.isBuyer?'badge-success':'badge-danger'}">${t.isBuyer?'BUY':'SELL'}</span></td>
-<td class="text-sm">${t.price}</td>
-<td class="text-sm">${t.qty}</td>
-<td class="text-sm">${t.quoteQty||parseFloat(t.price)*parseFloat(t.qty)}</td>
-<td class="text-xs text-muted">${t.commission} ${t.commissionAsset||''}</td>
-<td class="text-xs text-muted">${formatDateTime(t.time)}</td>
+
+function renderSyncStatus(c){
+const syncs=historyData.syncs;
+if(!syncs.length){c.innerHTML='<div class="empty-state"><p>No sync records yet. Use the extension to sync your trade history.</p></div>';return}
+c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+<th>Profile</th><th>Market</th><th>Symbols</th><th>Income</th><th>Trades</th><th>Orders</th><th>Positions</th><th>Synced At</th>
+</tr></thead><tbody>${syncs.map(s=>`<tr>
+<td class="text-sm">${esc(s.profileName||s.profileId||'—')}</td>
+<td class="text-xs">${esc(s.marketType||'—')}</td>
+<td class="text-sm">${(s.tradedSymbols||[]).length} symbols</td>
+<td class="text-sm">${s.incomeCount||0}</td>
+<td class="text-sm">${s.tradesCount||0}</td>
+<td class="text-sm">${s.ordersCount||0}</td>
+<td class="text-sm">${s.positionsCount||0}</td>
+<td class="text-xs text-muted">${formatDateTime(s.syncedAt||s.createdAt)}</td>
 </tr>`).join('')}</tbody></table></div>`}
-else if(action==='allOrders'){
-c.innerHTML=`<div class="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th>Filled</th><th>Status</th><th>Time</th></tr></thead><tbody>${data.map(o=>`<tr>
-<td class="text-sm fw-600">${esc(o.symbol)}</td>
-<td><span class="badge ${o.side==='BUY'?'badge-success':'badge-danger'}">${o.side}</span></td>
-<td class="text-xs">${esc(o.type)}</td>
-<td class="text-sm">${o.price||o.stopPrice||'Market'}</td>
-<td class="text-sm">${o.origQty}</td>
-<td class="text-sm">${o.executedQty||0}</td>
-<td><span class="badge ${o.status==='FILLED'?'badge-success':o.status==='CANCELED'?'badge-muted':'badge-primary'}">${o.status}</span></td>
-<td class="text-xs text-muted">${formatDateTime(o.time||o.updateTime)}</td>
-</tr>`).join('')}</tbody></table></div>`}}
-
-// Legacy function - now renders profile cards instead
-async function loadMyTrades(){renderTradesProfileGrid()}
-function renderMyTrades(){renderTradesProfileGrid()}
-
-// Symbol Search & Autocomplete
-// ═══════════════════════════════════════════════════════════════════════════
-let symbolsCache={};
-let symbolsLoading=false;
-let symbolsLoadPromise=null;
-let searchDebounceTimer=null;
-let selectedSymbol='';
-
-async function fetchSymbols(force=false){
-if(!selectedTradeProfile)return[];
-const cacheKey=`${selectedTradeProfile.id}_${selectedTradeMarket}`;
-if(!force&&symbolsCache[cacheKey]&&symbolsCache[cacheKey].length)return symbolsCache[cacheKey];
-// If already loading, wait for the existing promise
-if(symbolsLoading&&symbolsLoadPromise)return symbolsLoadPromise;
-symbolsLoading=true;
-const loadingEl=document.getElementById('symbolDropdownLoading');
-const listEl=document.getElementById('symbolDropdownList');
-if(loadingEl)loadingEl.classList.remove('hidden');
-if(listEl)listEl.innerHTML='';
-symbolsLoadPromise=(async()=>{
-try{
-const r=await apiCall('POST','/binance-history',{
-profileId:selectedTradeProfile.id,
-market:selectedTradeMarket,
-action:'symbols'});
-symbolsLoading=false;
-symbolsLoadPromise=null;
-if(loadingEl)loadingEl.classList.add('hidden');
-if(!r.success){
-if(listEl)listEl.innerHTML=`<div class="symbol-dropdown-empty text-danger">${esc(r.error)}</div>`;
-return[]}
-symbolsCache[cacheKey]=r.data||[];
-console.log('Fetched',symbolsCache[cacheKey].length,'symbols for',cacheKey);
-return symbolsCache[cacheKey]}
-catch(e){
-symbolsLoading=false;
-symbolsLoadPromise=null;
-if(loadingEl)loadingEl.classList.add('hidden');
-if(listEl)listEl.innerHTML=`<div class="symbol-dropdown-empty text-danger">${esc(e.message)}</div>`;
-return[]}})();
-return symbolsLoadPromise}
-
-function searchSymbols(query){
-clearTimeout(searchDebounceTimer);
-searchDebounceTimer=setTimeout(async()=>{
-const dropdown=document.getElementById('symbolDropdown');
-const listEl=document.getElementById('symbolDropdownList');
-dropdown.classList.remove('hidden');
-const symbols=await fetchSymbols();
-// If no symbols loaded (error already shown by fetchSymbols), exit
-if(!symbols||!symbols.length){
-// Don't overwrite error message if already shown
-if(listEl&&!listEl.innerHTML.includes('text-danger')){
-listEl.innerHTML='<div class="symbol-dropdown-empty">Failed to load symbols</div>'}
-return}
-const q=query.toUpperCase().trim();
-let filtered=symbols;
-if(q){
-// Prioritize exact matches and prefix matches
-const exact=symbols.filter(s=>s.symbol===q);
-const prefix=symbols.filter(s=>s.symbol.startsWith(q)&&s.symbol!==q);
-const contains=symbols.filter(s=>s.symbol.includes(q)&&!s.symbol.startsWith(q));
-filtered=[...exact,...prefix,...contains].slice(0,15)}
-else{
-// Show popular pairs when no query
-const popular=['BTCUSDT','ETHUSDT','BNBUSDT','SOLUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT','DOTUSDT','LINKUSDT'];
-filtered=symbols.filter(s=>popular.includes(s.symbol)).slice(0,10);
-if(!filtered.length)filtered=symbols.slice(0,10)}
-if(!filtered.length){
-listEl.innerHTML='<div class="symbol-dropdown-empty">No matching symbols for "'+esc(q)+'"</div>';
-return}
-listEl.innerHTML=filtered.map(s=>`<div class="symbol-dropdown-item${selectedSymbol===s.symbol?' selected':''}" onclick="selectSymbol('${s.symbol}')">
-<span class="symbol-name">${s.symbol}</span>
-<span class="symbol-pair">${s.baseAsset}/${s.quoteAsset}</span>
-</div>`).join('')},150)}
-
-function selectSymbol(symbol){
-selectedSymbol=symbol;
-document.getElementById('tradeSymbolFilter').value=symbol;
-hideSymbolDropdown();
-// Auto-fetch data after selecting symbol
-fetchBinanceData()}
-
-function showSymbolDropdown(){
-const dropdown=document.getElementById('symbolDropdown');
-dropdown.classList.remove('hidden');
-searchSymbols(document.getElementById('tradeSymbolFilter').value||'')}
-
-function hideSymbolDropdown(){
-const dropdown=document.getElementById('symbolDropdown');
-dropdown.classList.add('hidden')}
-
-// Hide dropdown when clicking outside
-document.addEventListener('click',e=>{
-const container=document.querySelector('.symbol-search-container');
-if(container&&!container.contains(e.target)){
-hideSymbolDropdown()}});
-
-function handleSymbolKeydown(e){
-if(e.key==='Escape'){
-hideSymbolDropdown();
-e.target.blur()}
-else if(e.key==='Enter'){
-e.preventDefault();
-// Select first item in dropdown if available
-const firstItem=document.querySelector('.symbol-dropdown-item');
-if(firstItem){
-const symbol=firstItem.querySelector('.symbol-name').textContent;
-selectSymbol(symbol)}
-else{
-// No dropdown, just fetch with current value
-selectedSymbol=e.target.value.toUpperCase();
-fetchBinanceData()}}}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SUBSCRIPTION & BILLING
@@ -677,67 +611,10 @@ setText('settMaxLive',myProfiles.filter(p=>p.type==='live').length+' of 5 used')
 const liveProfile=myProfiles.find(p=>p.type==='live');
 const testnetProfile=myProfiles.find(p=>p.type==='testnet');
 
-const liveKey=document.getElementById('settingsLiveKey');
-const liveSecret=document.getElementById('settingsLiveSecret');
-const testKey=document.getElementById('settingsTestnetKey');
-const testSecret=document.getElementById('settingsTestnetSecret');
-
-if(liveKey){liveKey.placeholder=liveProfile?.apiKeyMasked||'Enter Key';liveKey.value=''}
-if(liveSecret){liveSecret.placeholder=liveProfile?.hasSecretKey?'************':'Enter Secret';liveSecret.value=''}
-if(testKey){testKey.placeholder=testnetProfile?.apiKeyMasked||'Enter Key';testKey.value=''}
-if(testSecret){testSecret.placeholder=testnetProfile?.hasSecretKey?'************':'Enter Secret';testSecret.value=''}
-
 const syncParts=[];
 if(liveProfile)syncParts.push('Live profile synced');
 if(testnetProfile)syncParts.push('Testnet profile synced');
-setText('extensionSyncStatus',syncParts.length?syncParts.join(' | '):'No API profile synced yet');
-setText('settingsLiveStatus',liveProfile?'Saved profile available. Enter keys to re-test connection.':'No saved live profile yet');
-setText('settingsTestnetStatus',testnetProfile?'Saved profile available. Enter keys to re-test connection.':'No saved testnet profile yet')}
-
-function openProfileModalByType(type){
-const existing=myProfiles.find(p=>p.type===type);
-if(existing){openProfileModal(existing.id);return}
-openProfileModal();
-const typeEl=document.getElementById('profType');
-const nameEl=document.getElementById('profName');
-if(typeEl)typeEl.value=type;
-if(nameEl&&!nameEl.value.trim())nameEl.value=type==='live'?'Binance Live':'Binance Testnet';
-}
-
-async function testSettingsConnection(type){
-const isLive=type==='live';
-const keyEl=document.getElementById(isLive?'settingsLiveKey':'settingsTestnetKey');
-const secretEl=document.getElementById(isLive?'settingsLiveSecret':'settingsTestnetSecret');
-const btn=document.getElementById(isLive?'testLiveBtn':'testTestnetBtn');
-const statusEl=document.getElementById(isLive?'settingsLiveStatus':'settingsTestnetStatus');
-const apiKey=(keyEl?.value||'').trim();
-const secretKey=(secretEl?.value||'').trim();
-
-if(!apiKey||!secretKey){
-showToast('Enter API Key and Secret to test connection','warning');
-if(statusEl){statusEl.textContent='Please enter both API key and secret key.';statusEl.style.color='var(--warning)'}
-return;
-}
-
-if(btn){btn.disabled=true;btn.textContent='TESTING...'}
-if(statusEl){statusEl.textContent='Testing connection with Binance...';statusEl.style.color='var(--text-muted)'}
-
-try{
-const r=await apiCall('POST','/test-connection',{apiKey,secretKey,type});
-if(r.success){
-showToast(`${type==='live'?'Live':'Testnet'} connection successful`,'success');
-if(statusEl){statusEl.textContent='Connected successfully. Credentials verified.';statusEl.style.color='var(--success)'}
-}else{
-showToast(r.error||'Connection failed','error');
-if(statusEl){statusEl.textContent=r.error||'Connection failed';statusEl.style.color='var(--danger)'}
-}
-}catch(e){
-showToast(e.message,'error');
-if(statusEl){statusEl.textContent=e.message;statusEl.style.color='var(--danger)'}
-}finally{
-if(btn){btn.disabled=false;btn.textContent='TEST & CONNECT'}
-}
-}
+setText('extensionSyncStatus',syncParts.length?syncParts.join(' | '):'No API profile synced yet. Add profiles from the Chrome extension.')}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // FEEDBACK / SUPPORT TICKETS

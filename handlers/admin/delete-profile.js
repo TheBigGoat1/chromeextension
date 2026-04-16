@@ -1,6 +1,7 @@
 /**
  * POST /api/admin/delete-profile
  * Admin deletes an individual profile from a user's account
+ * Also cleans up related trades, syncs, and history
  * Body: { uid, profileId }
  */
 const corsMiddleware = require('../../lib/cors');
@@ -30,7 +31,8 @@ async function handler(req, res) {
     }
 
     // Verify the profile exists
-    const profileRef = db.collection('users').doc(uid).collection('profiles').doc(profileId);
+    const userRef = db.collection('users').doc(uid);
+    const profileRef = userRef.collection('profiles').doc(profileId);
     const profileDoc = await profileRef.get();
     if (!profileDoc.exists) {
       return res.status(404).json({ error: 'Profile not found' });
@@ -39,8 +41,37 @@ async function handler(req, res) {
     const profileData = profileDoc.data();
     const profileName = profileData.name || 'Unnamed';
 
+    const batch = db.batch();
+    
     // Delete the profile
-    await profileRef.delete();
+    batch.delete(profileRef);
+    
+    // Delete related syncs
+    const syncsSnap = await userRef.collection('syncs')
+      .where('profileId', '==', profileId).get();
+    syncsSnap.docs.forEach(syncDoc => {
+      batch.delete(syncDoc.ref);
+    });
+    
+    // Delete related trades
+    const tradesSnap = await userRef.collection('trades')
+      .where('profileId', '==', profileId).get();
+    tradesSnap.docs.forEach(tradeDoc => {
+      batch.delete(tradeDoc.ref);
+    });
+    
+    // Delete related history entries
+    const historySnap = await userRef.collection('history').get();
+    historySnap.docs.forEach(histDoc => {
+      const data = histDoc.data();
+      if (data.profileId === profileId || 
+          histDoc.id.includes(`_${profileId}_`) || 
+          histDoc.id.endsWith(`_${profileId}`)) {
+        batch.delete(histDoc.ref);
+      }
+    });
+    
+    await batch.commit();
 
     // Log the admin action
     await db.collection('admin_logs').add({
@@ -48,13 +79,17 @@ async function handler(req, res) {
       targetUid: uid,
       profileId: profileId,
       profileName: profileName,
+      deletedSyncs: syncsSnap.size,
+      deletedTrades: tradesSnap.size,
       performedBy: req.user.uid,
       timestamp: admin.firestore.FieldValue.serverTimestamp()
     });
 
     res.status(200).json({
       success: true,
-      message: `Profile "${profileName}" deleted successfully`
+      message: `Profile "${profileName}" and related data deleted successfully`,
+      deletedSyncs: syncsSnap.size,
+      deletedTrades: tradesSnap.size
     });
   } catch (err) {
     console.error('Delete profile error:', err);

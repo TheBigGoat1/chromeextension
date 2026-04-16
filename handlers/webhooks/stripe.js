@@ -5,8 +5,10 @@ const {
   recordPaymentFailure,
   cancelSubscription,
   pauseSubscription,
-  logSubscriptionEvent 
+  logSubscriptionEvent,
+  getUserById
 } = require('../../lib/firebase');
+const { notifyPaymentFailed, notifySubscriptionCancelled } = require('../../lib/email');
 
 // Disable body parsing for webhook (need raw body for signature verification)
 const config = {
@@ -163,6 +165,18 @@ async function handleSubscriptionDeleted(subscription) {
 
   await cancelSubscription(user.id);
   
+  // Send subscription cancelled/downgraded email notification
+  try {
+    await notifySubscriptionCancelled({
+      userEmail: user.email,
+      userName: user.displayName || user.email?.split('@')[0],
+      reason: subscription.cancellation_details?.reason || 'Subscription ended'
+    });
+    console.log('Subscription cancelled email sent to:', user.email);
+  } catch (emailErr) {
+    console.error('Failed to send subscription cancelled email:', emailErr.message);
+  }
+  
   await logSubscriptionEvent(user.id, {
     type: 'subscription_deleted',
     data: { subscriptionId: subscription.id }
@@ -242,6 +256,20 @@ async function handlePaymentFailed(invoice) {
     invoiceId: invoice.id,
     attemptCount: invoice.attempt_count
   });
+
+  // Send payment failure email notification
+  try {
+    await notifyPaymentFailed({
+      userEmail: user.email,
+      userName: user.displayName || user.email?.split('@')[0],
+      reason: invoice.last_payment_error?.message || 'Payment could not be processed',
+      attemptCount: invoice.attempt_count,
+      invoiceId: invoice.id
+    });
+    console.log('Payment failure email sent to:', user.email);
+  } catch (emailErr) {
+    console.error('Failed to send payment failure email:', emailErr.message);
+  }
 
   await logSubscriptionEvent(user.id, {
     type: 'payment_failed',
