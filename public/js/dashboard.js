@@ -43,10 +43,13 @@ async function loadAll(){
 try{
 const[profR,subR]=await Promise.all([apiCall('GET','/profiles'),apiCall('POST','/verify-subscription',{})]);
 myProfiles=profR.profiles||[];
-document.getElementById('profileCount').textContent=myProfiles.length;
+const profileCountEl=document.getElementById('profileCount');
+if(profileCountEl)profileCountEl.textContent=myProfiles.length;
 renderProfiles();renderOverview(subR);renderSubInfoFallback(subR);renderSettings();
 // Load trades
 await loadMyTrades();
+// Load billing info for subscription page
+loadBillingInfo();
 }catch(e){showToast(e.message,'error')}}
 
 function setTradeMode(mode){
@@ -353,6 +356,7 @@ c.innerHTML=`<div class="table-wrap"><table><thead><tr>
 // SUBSCRIPTION & BILLING
 // ═══════════════════════════════════════════════════════════════════════════
 let billingData=null;
+let subData=null;
 
 async function loadBillingInfo(){
   try{
@@ -361,9 +365,31 @@ async function loadBillingInfo(){
     renderBillingDashboard();
   }catch(e){
     console.error('Load billing error:',e);
-    // Fallback to old subscription rendering
-    renderSubInfoFallback(subData);
+    // Show fallback plans and empty history
+    renderFallbackPlans();
+    renderFallbackHistory();
   }
+}
+
+function renderFallbackPlans(){
+  const grid=document.getElementById('billingPlansGrid');
+  if(!grid)return;
+  // Show default plans
+  const defaultPlans=[
+    {id:'pro',name:'Pro',price:29,features:['1 Live Trading Account','Real-time Position Monitoring','Basic Analytics','Email Support']},
+    {id:'premium',name:'Premium',price:79,features:['5 Live Trading Accounts','Real-time Position Monitoring','Advanced Analytics & Reports','Priority Support','API Access']}
+  ];
+  grid.innerHTML=defaultPlans.map(p=>`<div class="billing-plan-option" onclick="selectPlan('${p.id}')" style="cursor:pointer">
+    <div class="plan-name">${p.name}</div>
+    <div class="plan-price">$${p.price}<span class="text-sm text-muted">/mo</span></div>
+    <div class="plan-features">${p.features.slice(0,3).join(' • ')}</div>
+    <button class="btn btn-primary btn-sm w-full mt-2" onclick="event.stopPropagation();selectPlan('${p.id}')">Subscribe</button>
+  </div>`).join('');
+}
+
+function renderFallbackHistory(){
+  const container=document.getElementById('billingHistoryList');
+  if(container)container.innerHTML='<div class="empty-state"><p class="text-sm text-muted">No billing history yet</p></div>';
 }
 
 function renderBillingDashboard(){
@@ -376,46 +402,58 @@ function renderBillingDashboard(){
   
   // Current plan name
   const planName=sub.plan?(sub.plan.charAt(0).toUpperCase()+sub.plan.slice(1)):'Free';
-  document.getElementById('billingPlanName').textContent=planName+' Plan';
+  const planNameEl=document.getElementById('billingPlanName');
+  if(planNameEl)planNameEl.textContent=planName+' Plan';
   
   // Status badge
   const badge=document.getElementById('billingStatusBadge');
-  badge.textContent=sub.status||'none';
-  badge.className='billing-status-badge '+(sub.status||'none');
+  if(badge){
+    badge.textContent=sub.status||'none';
+    badge.className='billing-status-badge '+(sub.status||'none');
+  }
   
   // Renewal info
   const renewalInfo=document.getElementById('billingRenewalInfo');
   const isActive=['active','trialing'].includes(sub.status);
-  if(isActive&&sub.currentPeriodEnd){
-    renewalInfo.style.display='flex';
-    document.getElementById('billingNextDate').textContent=formatDate(sub.currentPeriodEnd);
-    document.getElementById('billingDaysLeft').textContent=(sub.daysUntilRenewal||0)+' days';
-    const plan=plans.find(p=>p.id===sub.plan);
-    document.getElementById('billingMonthlyCost').textContent=plan?'$'+plan.price:'—';
-  }else{
-    renewalInfo.style.display='none';
+  if(renewalInfo){
+    if(isActive&&sub.currentPeriodEnd){
+      renewalInfo.style.display='flex';
+      const nextDateEl=document.getElementById('billingNextDate');
+      const daysLeftEl=document.getElementById('billingDaysLeft');
+      const monthlyCostEl=document.getElementById('billingMonthlyCost');
+      if(nextDateEl)nextDateEl.textContent=formatDate(sub.currentPeriodEnd);
+      if(daysLeftEl)daysLeftEl.textContent=(sub.daysUntilRenewal||0)+' days';
+      const plan=plans.find(p=>p.id===sub.plan);
+      if(monthlyCostEl)monthlyCostEl.textContent=plan?'$'+plan.price:'—';
+    }else{
+      renewalInfo.style.display='none';
+    }
   }
   
   // Status message
   const statusMsg=document.getElementById('billingStatusMessage');
-  if(billingData.statusMessage){
-    statusMsg.innerHTML=`<div class="alert alert-${billingData.statusType||'info'}">${billingData.statusMessage}</div>`;
-  }else{
-    statusMsg.innerHTML='';
+  if(statusMsg){
+    if(billingData.statusMessage){
+      statusMsg.innerHTML=`<div class="alert alert-${billingData.statusType||'info'}">${billingData.statusMessage}</div>`;
+    }else{
+      statusMsg.innerHTML='';
+    }
   }
   
   // Actions
   const actions=document.getElementById('billingActions');
-  let actionsHtml='';
-  if(isActive){
-    actionsHtml+=`<button class="btn btn-secondary btn-sm" onclick="openPortal()">Manage Billing</button>`;
-    if(sub.cancelAtPeriodEnd){
-      actionsHtml+=`<button class="btn btn-primary btn-sm" onclick="reactivateSub()">Reactivate</button>`;
-    }else{
-      actionsHtml+=`<button class="btn btn-danger btn-sm" onclick="cancelSub()">Cancel</button>`;
+  if(actions){
+    let actionsHtml='';
+    if(isActive){
+      actionsHtml+=`<button class="btn btn-secondary btn-sm" onclick="openPortal()">Manage Billing</button>`;
+      if(sub.cancelAtPeriodEnd){
+        actionsHtml+=`<button class="btn btn-primary btn-sm" onclick="reactivateSub()">Reactivate</button>`;
+      }else{
+        actionsHtml+=`<button class="btn btn-danger btn-sm" onclick="cancelSub()">Cancel</button>`;
+      }
     }
+    actions.innerHTML=actionsHtml;
   }
-  actions.innerHTML=actionsHtml;
   
   // Available plans
   renderAvailablePlans(plans,sub);
@@ -424,15 +462,24 @@ function renderBillingDashboard(){
   renderBillingHistory(history,invoices);
   
   // Enable live mode if subscribed
-  if(isActive)document.getElementById('liveBtn').style.opacity='1';
-  else document.getElementById('liveBtn').style.opacity='.5';
+  const liveBtn=document.getElementById('liveBtn');
+  if(liveBtn){
+    if(isActive)liveBtn.style.opacity='1';
+    else liveBtn.style.opacity='.5';
+  }
 }
 
 function renderAvailablePlans(plans,currentSub){
   const grid=document.getElementById('billingPlansGrid');
-  if(!plans.length){
-    grid.innerHTML='<div class="empty-state"><p class="text-sm text-muted">No plans available</p></div>';
-    return;
+  if(!grid)return;
+  
+  if(!plans||!plans.length){
+    // Show default plans when none available from API
+    const defaultPlans=[
+      {id:'pro',name:'Pro',price:29,features:['1 Live Trading Account','Real-time Position Monitoring','Basic Analytics','Email Support']},
+      {id:'premium',name:'Premium',price:79,features:['5 Live Trading Accounts','Real-time Position Monitoring','Advanced Analytics & Reports','Priority Support','API Access']}
+    ];
+    plans=defaultPlans;
   }
   
   const isActive=['active','trialing'].includes(currentSub?.status);
@@ -467,12 +514,13 @@ function renderAvailablePlans(plans,currentSub){
 
 function renderBillingHistory(history,invoices){
   const container=document.getElementById('billingHistoryList');
+  if(!container)return;
   
   // Merge history and invoices
   const items=[];
   
   // Add invoices
-  invoices.forEach(inv=>{
+  (invoices||[]).forEach(inv=>{
     items.push({
       date:inv.created?new Date(inv.created*1000):null,
       type:'invoice',
@@ -483,7 +531,7 @@ function renderBillingHistory(history,invoices){
   });
   
   // Add history events
-  history.forEach(h=>{
+  (history||[]).forEach(h=>{
     items.push({
       date:h.timestamp?new Date(h.timestamp):null,
       type:'event',
@@ -574,28 +622,18 @@ async function reactivateSub(){
 // Fallback for old subscription rendering if billing endpoint fails
 function renderSubInfoFallback(sub){
   if(!sub)return;
-  const dashboard=document.getElementById('billingCurrentPlan');
+  subData=sub; // Store for later use
   const active=['active','trialing'].includes(sub.status);
-  document.getElementById('billingPlanName').textContent=(sub.plan?(sub.plan.charAt(0).toUpperCase()+sub.plan.slice(1)):'Free')+' Plan';
+  const planNameEl=document.getElementById('billingPlanName');
+  if(planNameEl)planNameEl.textContent=(sub.plan?(sub.plan.charAt(0).toUpperCase()+sub.plan.slice(1)):'Free')+' Plan';
   const badge=document.getElementById('billingStatusBadge');
-  badge.textContent=sub.status||'none';
-  badge.className='billing-status-badge '+(sub.status||'none');
-  if(active)document.getElementById('liveBtn').style.opacity='1';
+  if(badge){
+    badge.textContent=sub.status||'none';
+    badge.className='billing-status-badge '+(sub.status||'none');
+  }
+  const liveBtn=document.getElementById('liveBtn');
+  if(liveBtn&&active)liveBtn.style.opacity='1';
 }
-
-// Load billing info when subscription section is shown
-document.addEventListener('DOMContentLoaded',()=>{
-  setTimeout(()=>{
-    const subNav=document.querySelector('[data-section="subscription"]');
-    if(subNav){
-      subNav.addEventListener('click',()=>{
-        if(!billingData)loadBillingInfo();
-      });
-    }
-    // Also load on initial if subscription section
-    loadBillingInfo();
-  },500);
-});
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SETTINGS
