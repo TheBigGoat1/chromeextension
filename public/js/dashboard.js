@@ -2,7 +2,6 @@
    BTEP User Dashboard — dashboard.js
    ═══════════════════════════════════════════════════════════════════════════ */
 let myProfiles=[], myTrades=[], myFeedback=[], userData=null;
-let tradeMode='paper'; // paper | live
 
 // ── Init ─────────────────────────────────────────────────────────────────────
 (async()=>{try{await initFirebase();const u=await requireAuth();userData=u;
@@ -51,14 +50,6 @@ await loadMyTrades();
 // Load billing info for subscription page
 loadBillingInfo();
 }catch(e){showToast(e.message,'error')}}
-
-function setTradeMode(mode){
-tradeMode=mode;
-document.getElementById('paperBtn').classList.toggle('active',mode==='paper');
-document.getElementById('liveBtn').classList.toggle('active',mode==='live');
-const badge=document.getElementById('topbarModeBadge');
-if(badge){badge.textContent=mode==='live'?'LIVE MODE':'PAPER MODE';badge.className='topbar-mode-badge '+(mode==='live'?'live':'paper')}
-showToast(`Switched to ${mode==='live'?'Live':'Paper'} mode`,mode==='live'?'warning':'info')}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // OVERVIEW
@@ -460,13 +451,6 @@ function renderBillingDashboard(){
   
   // Billing history
   renderBillingHistory(history,invoices);
-  
-  // Enable live mode if subscribed
-  const liveBtn=document.getElementById('liveBtn');
-  if(liveBtn){
-    if(isActive)liveBtn.style.opacity='1';
-    else liveBtn.style.opacity='.5';
-  }
 }
 
 function renderAvailablePlans(plans,currentSub){
@@ -631,8 +615,6 @@ function renderSubInfoFallback(sub){
     badge.textContent=sub.status||'none';
     badge.className='billing-status-badge '+(sub.status||'none');
   }
-  const liveBtn=document.getElementById('liveBtn');
-  if(liveBtn&&active)liveBtn.style.opacity='1';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
