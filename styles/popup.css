@@ -45,6 +45,18 @@
   --profie-accent: #5C86A3;
   --profie-silver: #CCCFD4;
   --profie-light: #E2E2E6;
+  /* Setup / Accounts accordion system (shared by #accountsTab + base .setup-accordion) */
+  --setup-card-radius: var(--radius-md, 8px);
+  --setup-stack-gap: 12px;
+  --setup-accordion-border: 1px solid rgba(92, 134, 163, 0.32);
+  --setup-accordion-border-open: 1px solid rgba(250, 204, 21, 0.42);
+  --setup-accordion-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+  --setup-accordion-shadow-open: 0 0 0 1px rgba(250, 204, 21, 0.14), 0 2px 10px rgba(0, 0, 0, 0.16);
+  --setup-inner-bg: var(--bg-secondary);
+  --setup-inner-border: 1px solid var(--border-color);
+  --setup-inner-pad: 12px 12px 14px;
+  --setup-panel-max-h: min(58vh, 440px);
+  --setup-summary-pad: 12px 14px;
 }
 
 /* Reset */
@@ -140,6 +152,8 @@ body {
   border-top: 1px solid var(--border-color);
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .merged-setup-divider {
   margin-bottom: 10px;
@@ -172,16 +186,22 @@ body {
 
 /* Setup tab — progressive disclosure (native <details> for keyboard + SR) */
 .setup-accordion {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md, 8px);
-  margin-bottom: 10px;
+  border: var(--setup-accordion-border);
+  border-radius: var(--setup-card-radius);
+  margin-bottom: var(--setup-stack-gap);
   background: var(--bg-secondary);
   overflow: hidden;
+  box-shadow: var(--setup-accordion-shadow);
 }
+.setup-accordion[open] {
+  border: var(--setup-accordion-border-open);
+  box-shadow: var(--setup-accordion-shadow-open);
+}
+
 .setup-accordion__summary {
   list-style: none;
   cursor: pointer;
-  padding: 10px 12px;
+  padding: var(--setup-summary-pad);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -205,6 +225,13 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.setup-accordion__summary-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .setup-accordion__title {
   font-weight: 600;
@@ -235,8 +262,9 @@ body {
   margin-top: 6px;
 }
 .setup-accordion__panel {
-  padding: 0 10px 12px;
+  padding: 0 12px 14px;
   border-top: 1px solid var(--border-color);
+  box-sizing: border-box;
 }
 .setup-accordion__panel > .section {
   margin-top: 8px;
@@ -249,8 +277,8 @@ body {
   cursor: default;
 }
 .setup-accordion .feature-lock-badge {
-  align-self: flex-start;
-  margin-top: 4px;
+  align-self: center;
+  margin-top: 0;
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
@@ -260,6 +288,19 @@ body {
   background: rgba(245, 158, 11, 0.15);
   color: #f59e0b;
   border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+/* Accounts: profiles, copy, disclaimer — same card rhythm as Setup API accordion */
+#accountsTab > .accounts-panel > .setup-accordion .setup-accordion__summary-main {
+  align-items: flex-start;
+}
+#accountsTab > .accounts-panel > .setup-accordion .setup-accordion__title {
+  flex: 1;
+  min-width: 0;
+}
+#accountsTab > .accounts-panel > .setup-accordion .setup-accordion__summary-actions {
+  align-items: flex-start;
+  padding-top: 1px;
 }
 
 .instructions-split {
@@ -425,6 +466,29 @@ body {
   max-width: 100%;
 }
 
+/* Status dot + Paper/Live label (tooltip on cluster for full detail) */
+.header-status-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  max-width: 72px;
+  min-width: 0;
+  cursor: default;
+}
+.header-status-mode {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 38px;
+}
+
 .header-sign-out-btn {
   display: inline-flex;
   align-items: center;
@@ -490,8 +554,8 @@ body {
 }
 
 .header-status-dot.live-env.online {
-  background: var(--accent-red);
-  box-shadow: 0 0 6px rgba(246, 70, 93, 0.65);
+  background: var(--success-color);
+  box-shadow: 0 0 5px var(--success-color);
 }
 
 .header-status-dot.live-env.offline {
@@ -507,6 +571,38 @@ body {
 
 .header-status-dot.paper-env.offline {
   background: var(--error-color);
+}
+
+/* Paper + enabled profile(s): not an error when user stream is merely offline */
+.header-status-dot.paper-env.offline.accounts-ready,
+.header-status-dot.offline.accounts-ready {
+  background: var(--success-color);
+  box-shadow: 0 0 4px rgba(34, 197, 94, 0.35);
+  animation: none;
+}
+
+.header-status-dot.header-dot--idle {
+  background: #64748b;
+  box-shadow: none;
+  animation: none;
+  opacity: 0.9;
+}
+
+/* Profiles exist but every profile toggle is off — not “ready”, prompt to enable */
+.header-status-dot.header-dot--needs-enable {
+  background: #d97706;
+  box-shadow: 0 0 4px rgba(245, 158, 11, 0.45);
+  animation: none;
+  opacity: 1;
+}
+
+body.light-mode .header-status-dot.header-dot--idle {
+  background: #94a3b8;
+}
+
+body.light-mode .header-status-dot.header-dot--needs-enable {
+  background: #b45309;
+  box-shadow: 0 0 4px rgba(180, 83, 9, 0.35);
 }
 
 @keyframes header-dot-live-pulse {
@@ -722,14 +818,158 @@ body.light-mode .slide-lock-btn:hover {
   padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
 }
 
-/* Setup tab: panels don’t stretch to fill empty viewport; scroll stays natural */
+/* Setup tab: one scroll column on .accounts-panel; accordions stack fluidly (no nested flex/scroll fights) */
 #accountsTab.tab-content.active {
-  align-items: flex-start;
+  align-items: stretch;
+  overflow-x: hidden;
+  overflow-y: hidden;
 }
+
+/* #accountsTab uses :root --setup-* tokens; light-mode overrides below. */
+
 #accountsTab .accounts-panel {
   width: 100%;
-  flex: 0 1 auto;
+  max-width: 100%;
+  flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+#accountsTab .accounts-panel > .trading-mode-switcher,
+#accountsTab .accounts-panel > .current-mode-display,
+#accountsTab .accounts-panel > .accounts-trade-shortcut,
+#accountsTab .accounts-panel > .btep-next-banner,
+#accountsTab .accounts-panel > .setup-accordion,
+#accountsTab .accounts-panel > .accounts-copy-section-rule {
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+#accountsTab .accounts-panel > .merged-setup-stack {
+  max-width: 100%;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  align-self: stretch;
+}
+#accountsTab .merged-setup-stack > .settings-panel {
+  flex: none;
+  min-height: 0;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: var(--setup-stack-gap);
+  padding-bottom: 8px;
+}
+
+/* All Setup / Accounts <details> rows: one system (border, radius, spacing, open state) */
+#accountsTab details.setup-accordion {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin-bottom: var(--setup-stack-gap);
+  border: var(--setup-accordion-border);
+  border-radius: var(--setup-card-radius);
+  box-shadow: var(--setup-accordion-shadow);
+  overflow: hidden;
+  background: var(--bg-secondary);
+  flex-shrink: 0;
+  min-height: min-content;
+}
+#accountsTab details.setup-accordion[open] {
+  border: var(--setup-accordion-border-open);
+  box-shadow: var(--setup-accordion-shadow-open);
+}
+#accountsTab details.setup-accordion > .setup-accordion__summary {
+  min-height: 52px;
+  justify-content: center;
+  padding: var(--setup-summary-pad);
+  box-sizing: border-box;
+}
+#accountsTab details.setup-accordion .setup-accordion__summary-main > .setup-accordion__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+#accountsTab details.setup-accordion .setup-accordion__summary-main > .setup-accordion__chev {
+  flex-shrink: 0;
+  align-self: center;
+}
+#accountsTab details.setup-accordion .setup-accordion__summary-actions {
+  flex-shrink: 0;
+  align-items: center;
+  margin-left: 6px;
+}
+#accountsTab #acc-copy .setup-accordion__lead,
+#accountsTab #acc-disclaimer-live .setup-accordion__lead {
+  padding-right: 0;
+  line-height: 1.5;
+}
+#accountsTab #acc-profiles .setup-accordion__lead {
+  padding-right: 4px;
+  line-height: 1.5;
+}
+#accountsTab details.setup-accordion > .setup-accordion__panel {
+  overflow-x: hidden;
+  box-sizing: border-box;
+  padding: 0 12px 14px;
+  border-top: 1px solid var(--border-color);
+}
+#accountsTab details.setup-accordion[open] > .setup-accordion__panel {
+  background: var(--bg-primary);
+  max-height: var(--setup-panel-max-h);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+/* Trading profiles list can be tall — give this row a bit more vertical room than generic accordions */
+#accountsTab #acc-profiles[open] > .setup-accordion__panel {
+  max-height: min(72vh, 520px);
+}
+
+/* Inner content cards: same frame inside every open accordion (profiles, API, copy, disclaimer, help, …) */
+#accountsTab .setup-accordion__panel > .section.setup-section,
+#accountsTab .setup-accordion__panel > .section {
+  border: var(--setup-inner-border);
+  border-radius: var(--setup-card-radius);
+  background: var(--setup-inner-bg);
+  padding: var(--setup-inner-pad);
+  box-sizing: border-box;
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+#accountsTab .setup-accordion__panel > .section.setup-section:first-child,
+#accountsTab .setup-accordion__panel > .section:first-child {
+  margin-top: 0;
+}
+
+/* Subscription + instructions: outer wrappers stay chromeless; accordions carry the card chrome */
+#accountsTab .settings-panel > .section.setup-section#subscriptionSection,
+#accountsTab .settings-panel > .section.setup-section.instructions-split {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+#accountsTab .section.setup-section.instructions-split > .setup-accordion {
+  margin-bottom: var(--setup-stack-gap);
+}
+#accountsTab .section.setup-section.instructions-split > .setup-accordion:last-child {
+  margin-bottom: 0;
+}
+
+#accountsTab .merged-setup-divider {
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .accounts-trade-shortcut {
@@ -2030,15 +2270,25 @@ body.light-mode .setup-live-slots-hint {
   background: rgba(180, 83, 9, 0.08);
   border-color: rgba(180, 83, 9, 0.22);
 }
-#setupProfileLiveBtn:disabled,
+.setup-live-slots-hint.setup-live-slots-hint--pulse {
+  animation: setupLiveHintPulse 0.85s ease-out 1;
+}
+@keyframes setupLiveHintPulse {
+  0% { box-shadow: 0 0 0 0 rgba(240, 185, 11, 0.45); }
+  100% { box-shadow: 0 0 0 10px rgba(240, 185, 11, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-live-slots-hint.setup-live-slots-hint--pulse {
+    animation: none;
+  }
+}
 #setupProfileLiveBtn.toggle-option--plan-locked {
-  opacity: 0.48;
-  cursor: not-allowed;
+  opacity: 0.88;
+  cursor: pointer;
 }
 
 /* Setup tab — sign out pinned below all accordions (full-width, red hover) */
 .setup-footer-signout {
-  margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border-color);
   flex-shrink: 0;
@@ -2133,6 +2383,14 @@ body.light-mode .setup-footer-signout__btn:hover .btn-icon {
   padding: 12px 12px 14px;
   margin-bottom: 12px;
   border: 1px solid var(--border-color);
+}
+/* Under Accounts → Setup, section wrappers are chromeless; accordions provide the frame */
+#accountsTab .settings-panel > .section.setup-section {
+  padding: 0;
+  margin-bottom: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 .settings-panel .section > h3 {
@@ -2400,11 +2658,15 @@ h4.disclaimer-heading {
   font-size: 10px;
 }
 
-#disclaimerFullContent {
-  max-height: min(52vh, 420px);
-  overflow-y: auto;
-  padding-right: 4px;
-  margin-bottom: 10px;
+.disclaimer-read-panel {
+  margin: 0;
+}
+
+.disclaimer-accept-lead {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
 }
 
 .disclaimer-save-gate-note {
@@ -4229,14 +4491,107 @@ body.light-mode .accounts-panel > .section:hover {
 }
 
 /* Accounts — trading profiles block: clearer hierarchy above the list */
-#multiAccountSection > h3 {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+#multiAccountSection .profiles-slot-strip {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  display: inline-block;
+  max-width: 100%;
+}
+#multiAccountSection .profiles-slot-strip.hidden {
+  display: none;
+}
+
+.profiles-slot-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.profiles-slot-row .profiles-slot-strip {
+  margin-bottom: 0;
+}
+
+.profiles-live-cap-callout {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.08);
+}
+.profiles-live-cap-callout.hidden {
+  display: none;
+}
+.profiles-live-cap-callout__text {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
   color: var(--text-primary);
-  margin: 0 0 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-color);
+}
+.profiles-live-cap-callout__btn {
+  align-self: flex-start;
+}
+body.light-mode .profiles-live-cap-callout {
+  background: rgba(180, 83, 9, 0.08);
+  border-color: rgba(180, 83, 9, 0.28);
+}
+
+.accounts-disclaimer-redirect {
+  box-sizing: border-box;
+}
+.accounts-disclaimer-redirect.hidden {
+  display: none;
+}
+.accounts-disclaimer-redirect .section-info {
+  margin-bottom: 10px;
+}
+
+.profiles-list-block {
+  margin-top: 4px;
+  margin-bottom: 2px;
+}
+.profiles-list-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+#accountsTab #acc-disclaimer-live .accounts-panel-hint {
+  margin: 10px 0 6px;
+  padding: 12px 12px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 8px);
+}
+#accountsTab #acc-disclaimer-live .accounts-panel-hint .section-info {
+  margin-bottom: 12px;
+}
+body.light-mode #accountsTab #acc-disclaimer-live .accounts-panel-hint {
+  background: rgba(248, 250, 252, 0.95);
+}
+
+.profiles-toolbar {
+  margin-top: 4px;
+  margin-bottom: 0;
+}
+
+/* Copy trading + tab disclaimer: same inner radius as the rest of Setup */
+#accountsTab #acc-copy .setup-accordion__panel > .section,
+#accountsTab #acc-disclaimer-live .setup-accordion__panel > .section {
+  border-radius: var(--setup-card-radius, var(--radius-md, 8px));
 }
 
 .plan-indicator {
@@ -5435,6 +5790,10 @@ body.light-mode {
   --semantic-error: #b91c1c;
   --semantic-warning: #b45309;
   --semantic-info: #3d5d78;
+  --setup-accordion-border: 1px solid rgba(148, 163, 184, 0.45);
+  --setup-accordion-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --setup-accordion-border-open: 1px solid rgba(217, 119, 6, 0.45);
+  --setup-accordion-shadow-open: 0 0 0 1px rgba(251, 191, 36, 0.2), 0 2px 10px rgba(15, 23, 42, 0.06);
   color: var(--text-primary);
   background: var(--bg-primary);
 }

@@ -3,8 +3,13 @@
  * Handles background tasks, alarms, and message passing
  */
 
-// Import modules
-importScripts('js/app-config.js', 'js/crypto.js', 'js/storage.js', 'js/firebase-auth.js');
+// Import modules (failure here aborts SW registration — log clearly for chrome://extensions)
+try {
+  importScripts('js/app-config.js', 'js/crypto.js', 'js/storage.js', 'js/firebase-auth.js');
+} catch (e) {
+  console.error('[BTEP] background importScripts failed — check paths and script syntax:', e?.message || e);
+  throw e;
+}
 
 // Alias brand name for notifications
 const BRAND_NAME = typeof APP_CONFIG !== 'undefined' ? APP_CONFIG.brand.name : 'Profie';
@@ -72,8 +77,9 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 async function checkSubscription() {
   try {
     const subscription = await StorageModule.getSubscription();
-    
-    if (subscription.plan !== 'free') {
+    const plan = subscription && typeof subscription.plan === 'string' ? subscription.plan : 'free';
+
+    if (plan !== 'free') {
       // Check if subscription has expired
       if (subscription.expiresAt && subscription.expiresAt < Date.now()) {
         // Check if in grace period waiting for trades to close
@@ -156,7 +162,8 @@ async function monitorPositions() {
     if (!positionState || positionState.length === 0) {
       // No open positions - check if we need to process a pending downgrade
       const subscription = await StorageModule.getSubscription();
-      
+      if (!subscription || typeof subscription.status !== 'string') return;
+
       if (subscription.status === 'pending_cancellation' && 
           subscription.expiresAt && 
           subscription.expiresAt < Date.now()) {
@@ -545,5 +552,7 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 });
 
-// Initialize
-initialize();
+// Initialize (never let an unhandled rejection kill the worker startup path)
+initialize().catch((e) => {
+  console.error('[BTEP] Background initialize() failed:', e?.message || e);
+});

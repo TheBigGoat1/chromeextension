@@ -26,67 +26,166 @@ const FirebaseAuth = (function() {
   let tokenExpiry = 0;
   let authStateCallbacks = [];
 
+  const STORAGE_RETRY_ATTEMPTS = 8;
+  const STORAGE_RETRY_BASE_MS = 90;
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /** Chrome LevelDB occasionally throws IO / dbtmp errors; short backoff often succeeds. */
+  function isTransientChromeStorageError(message) {
+    if (!message || typeof message !== 'string') return false;
+    const m = message.toLowerCase();
+    return (
+      m.includes('io error') ||
+      m.includes('dbtmp') ||
+      m.includes('unable to create writable') ||
+      m.includes('newwritablefile') ||
+      m.includes('resource temporarily unavailable') ||
+      (m.includes('database') && m.includes('locked'))
+    );
+  }
+
+  function storageUserHint(message) {
+    if (isTransientChromeStorageError(message)) {
+      return (
+        'Chrome could not read or write its local database for this extension (LevelDB / profile folder). ' +
+        'Automatic retries already ran. Common causes: low disk space, antivirus locking the Chrome profile, too many tabs, or a damaged extension store. ' +
+        'Try: restart Chrome, free disk space, temporarily exclude Chrome’s user-data folder from real-time scanning, then sign in again. ' +
+        'If it still fails: remove and reinstall the extension, or use a fresh Chrome profile.'
+      );
+    }
+    return message;
+  }
+
+  /**
+   * @template T
+   * @param {() => Promise<{ ok: true, value: T } | { ok: false, message: string }>} op
+   * @returns {Promise<T>}
+   */
+  async function withChromeStorageRetry(op) {
+    let lastMessage = '';
+    for (let attempt = 0; attempt < STORAGE_RETRY_ATTEMPTS; attempt++) {
+      const out = await op();
+      if (out.ok) return out.value;
+      lastMessage = out.message || '';
+      if (!isTransientChromeStorageError(lastMessage) || attempt === STORAGE_RETRY_ATTEMPTS - 1) {
+        break;
+      }
+      await sleep(STORAGE_RETRY_BASE_MS * (2 ** attempt));
+    }
+    const err = new Error(storageUserHint(lastMessage || 'Chrome storage failed.'));
+    err.code = 'CHROME_STORAGE';
+    err.causeMessage = lastMessage;
+    throw err;
+  }
+
+  function chromeStorageGet(keys) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get(keys, (result) => {
+          const le = chrome.runtime.lastError;
+          if (le) {
+            resolve({ ok: false, message: le.message });
+            return;
+          }
+          resolve({ ok: true, value: result });
+        });
+      } catch (e) {
+        resolve({ ok: false, message: e?.message || String(e) });
+      }
+    });
+  }
+
+  function chromeStorageSet(obj) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set(obj, () => {
+          const le = chrome.runtime.lastError;
+          if (le) {
+            resolve({ ok: false, message: le.message });
+            return;
+          }
+          resolve({ ok: true, value: undefined });
+        });
+      } catch (e) {
+        resolve({ ok: false, message: e?.message || String(e) });
+      }
+    });
+  }
+
+  function chromeStorageRemove(keys) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.remove(keys, () => {
+          const le = chrome.runtime.lastError;
+          if (le) {
+            resolve({ ok: false, message: le.message });
+            return;
+          }
+          resolve({ ok: true, value: undefined });
+        });
+      } catch (e) {
+        resolve({ ok: false, message: e?.message || String(e) });
+      }
+    });
+  }
+
   /**
    * Initialize - restore session from storage
    */
   async function initialize() {
-    return new Promise((resolve) => {
+    try {
+      if (!chrome?.storage?.local) {
+        console.warn('[FirebaseAuth] Chrome storage not available');
+        notifyAuthStateChange(null);
+        return null;
+      }
+
+      let result;
       try {
-        // Check if chrome.storage is available
-        if (!chrome?.storage?.local) {
-          console.warn('[FirebaseAuth] Chrome storage not available');
-          notifyAuthStateChange(null);
-          resolve(null);
-          return;
-        }
-        
-        chrome.storage.local.get([
+        result = await withChromeStorageRetry(() => chromeStorageGet([
           STORAGE_KEYS.USER,
           STORAGE_KEYS.ID_TOKEN,
           STORAGE_KEYS.REFRESH_TOKEN,
           STORAGE_KEYS.TOKEN_EXPIRY
-        ], async (result) => {
-          // Check for runtime errors (extension context invalidated)
-          if (chrome.runtime.lastError) {
-            console.warn('[FirebaseAuth] Storage error:', chrome.runtime.lastError.message);
-            notifyAuthStateChange(null);
-            resolve(null);
-            return;
-          }
-          
-          const rawUser = result[STORAGE_KEYS.USER];
-          currentUser = rawUser && typeof rawUser === 'object' && rawUser.uid ? rawUser : null;
-          idToken = result[STORAGE_KEYS.ID_TOKEN] || null;
-          if (idToken === '') idToken = null;
-          refreshToken = result[STORAGE_KEYS.REFRESH_TOKEN] || null;
-          if (refreshToken === '') refreshToken = null;
-          tokenExpiry = result[STORAGE_KEYS.TOKEN_EXPIRY] || 0;
-
-          // If we have a refresh token, try to refresh the session
-          if (refreshToken && currentUser) {
-            try {
-              // Check if token is expired or about to expire (5 min buffer)
-              if (Date.now() >= tokenExpiry - 300000) {
-                await refreshIdToken();
-              }
-              notifyAuthStateChange(currentUser);
-            } catch (error) {
-              console.error('Session restore failed:', error);
-              await clearSession();
-              notifyAuthStateChange(null);
-            }
-          } else {
-            notifyAuthStateChange(null);
-          }
-
-          resolve(currentUser);
-        });
-      } catch (error) {
-        console.error('[FirebaseAuth] Initialize error:', error);
+        ]));
+      } catch (e) {
+        console.warn('[FirebaseAuth] Storage read failed after retries:', e?.message || e);
         notifyAuthStateChange(null);
-        resolve(null);
+        return null;
       }
-    });
+
+      const rawUser = result[STORAGE_KEYS.USER];
+      currentUser = rawUser && typeof rawUser === 'object' && rawUser.uid ? rawUser : null;
+      idToken = result[STORAGE_KEYS.ID_TOKEN] || null;
+      if (idToken === '') idToken = null;
+      refreshToken = result[STORAGE_KEYS.REFRESH_TOKEN] || null;
+      if (refreshToken === '') refreshToken = null;
+      tokenExpiry = result[STORAGE_KEYS.TOKEN_EXPIRY] || 0;
+
+      if (refreshToken && currentUser) {
+        try {
+          if (Date.now() >= tokenExpiry - 300000) {
+            await refreshIdToken();
+          }
+          notifyAuthStateChange(currentUser);
+        } catch (error) {
+          console.error('[FirebaseAuth] Session restore failed:', error);
+          await clearSession();
+          notifyAuthStateChange(null);
+        }
+      } else {
+        notifyAuthStateChange(null);
+      }
+
+      return currentUser;
+    } catch (error) {
+      console.error('[FirebaseAuth] Initialize error:', error);
+      notifyAuthStateChange(null);
+      return null;
+    }
   }
 
   /**
@@ -267,11 +366,17 @@ const FirebaseAuth = (function() {
     refreshToken = data.refresh_token;
     tokenExpiry = Date.now() + (parseInt(data.expires_in) * 1000);
 
-    await chrome.storage.local.set({
-      [STORAGE_KEYS.ID_TOKEN]: idToken,
-      [STORAGE_KEYS.REFRESH_TOKEN]: refreshToken,
-      [STORAGE_KEYS.TOKEN_EXPIRY]: tokenExpiry
-    });
+    try {
+      await withChromeStorageRetry(() =>
+        chromeStorageSet({
+          [STORAGE_KEYS.ID_TOKEN]: idToken,
+          [STORAGE_KEYS.REFRESH_TOKEN]: refreshToken,
+          [STORAGE_KEYS.TOKEN_EXPIRY]: tokenExpiry
+        })
+      );
+    } catch (e) {
+      console.warn('[FirebaseAuth] Token persisted to memory but not to disk:', e?.message || e);
+    }
 
     return idToken;
   }
@@ -340,7 +445,9 @@ const FirebaseAuth = (function() {
     }
 
     currentUser.displayName = displayName;
-    await chrome.storage.local.set({ [STORAGE_KEYS.USER]: currentUser });
+    await withChromeStorageRetry(() =>
+      chromeStorageSet({ [STORAGE_KEYS.USER]: currentUser })
+    );
     return currentUser;
   }
 
@@ -379,12 +486,14 @@ const FirebaseAuth = (function() {
     refreshToken = refresh;
     tokenExpiry = Date.now() + (parseInt(expiresIn) * 1000);
 
-    await chrome.storage.local.set({
-      [STORAGE_KEYS.USER]: user,
-      [STORAGE_KEYS.ID_TOKEN]: token,
-      [STORAGE_KEYS.REFRESH_TOKEN]: refresh,
-      [STORAGE_KEYS.TOKEN_EXPIRY]: tokenExpiry
-    });
+    await withChromeStorageRetry(() =>
+      chromeStorageSet({
+        [STORAGE_KEYS.USER]: user,
+        [STORAGE_KEYS.ID_TOKEN]: token,
+        [STORAGE_KEYS.REFRESH_TOKEN]: refresh,
+        [STORAGE_KEYS.TOKEN_EXPIRY]: tokenExpiry
+      })
+    );
   }
 
   async function clearSession() {
@@ -402,36 +511,24 @@ const FirebaseAuth = (function() {
       STORAGE_KEYS.TOKEN_EXPIRY
     ];
 
-    const storageOp = (fn) =>
-      new Promise((resolve) => {
-        try {
-          fn(() => {
-            if (chrome.runtime.lastError) {
-              console.warn('[FirebaseAuth] clearSession:', chrome.runtime.lastError.message);
-            }
-            resolve();
-          });
-        } catch (e) {
-          console.warn('[FirebaseAuth] clearSession:', e?.message || e);
-          resolve();
-        }
-      });
-
-    // Must finish removing keys before sign-out returns — racing with a timeout
-    // could notify "logged out" while tokens still existed, so reopening the popup
-    // restored the session (sign-out appeared broken).
-    await storageOp((cb) => chrome.storage.local.remove(keys, cb));
-    await storageOp((cb) =>
-      chrome.storage.local.set(
-        {
+    // Best-effort clear with retries (same IO errors as reads).
+    try {
+      await withChromeStorageRetry(() => chromeStorageRemove(keys));
+    } catch (e) {
+      console.warn('[FirebaseAuth] clearSession remove:', e?.message || e);
+    }
+    try {
+      await withChromeStorageRetry(() =>
+        chromeStorageSet({
           [STORAGE_KEYS.USER]: null,
           [STORAGE_KEYS.ID_TOKEN]: '',
           [STORAGE_KEYS.REFRESH_TOKEN]: '',
           [STORAGE_KEYS.TOKEN_EXPIRY]: 0
-        },
-        cb
-      )
-    );
+        })
+      );
+    } catch (e) {
+      console.warn('[FirebaseAuth] clearSession zeroing keys:', e?.message || e);
+    }
   }
 
   function notifyAuthStateChange(user) {

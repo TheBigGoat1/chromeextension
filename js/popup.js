@@ -42,10 +42,9 @@
   /** Minimized quick-action strip: must be locked before any trade or mass-cancel. */
   const MINIMIZED_SLIDE_LOCK_TOAST = 'Lock the quick-action bar before trading or canceling orders.';
 
-  /** Block identical popup toasts + duplicate activity-log lines (rapid double-fires). */
-  const TOAST_DEDUPE_MS = 4500;
-  let toastDedupeKey = '';
-  let toastDedupeAt = 0;
+  /** Suppress repeat toasts with the same text+type within this window (not only back-to-back). */
+  const TOAST_DEDUPE_MS = 5000;
+  const toastRecentByKey = new Map();
 
   // DOM Elements cache
   const elements = {};
@@ -88,8 +87,8 @@
    *
    * Structure: native <details>/<summary> for keyboard (Enter/Space), visible focus, and SR disclosure.
    *
-   * Setup tab landing: (a) No profiles — open acc-profiles + acc-api-profile and scroll to stack. (b) Has profiles — all accordions
-   *   closed so the user picks a section; no forced expand. (c) pendingSetupAccordionOpen — deep-link: profiles + API form.
+   * Setup tab landing: (a) No profiles — open acc-profiles + acc-api-profile and scroll to stack. (b) Has profiles — open Trading profiles
+   *   so the list is visible (not a blank column). (c) pendingSetupAccordionOpen — deep-link: profiles + API form + scroll to Setup stack.
    * Tab switch to Trade closes all Setup accordions and dismisses the post-save “next steps” banner.
    *
    * Plan consistency: acc-copy uses data-feature-gate="copyTrading" + applyFeatureGates; caps/copy elsewhere use planRules / planFeature.
@@ -97,11 +96,12 @@
    * Error placement: inline #setupProfileError (role=alert) in API accordion; syncAccountsAccordionUx opens acc-api-profile when visible.
    *
    * QA matrix (manual): for each plan, verify — (1) same accordion list/order, (2) copy section locked + badge for Free/Pro, unlocked Premium,
-   * (3) goToProfilesAndSetup(true) opens acc-profiles + acc-api-profile and scrolls #settingsTab; with profiles and no pending flag, all accordions start closed,
+   * (3) goToProfilesAndSetup(true) opens acc-profiles + acc-api-profile and scrolls #settingsTab; with profiles and no pending flag, Trading profiles opens (Setup stack closed until expanded),
    * (4) promptUpgrade opens acc-plans + scrolls #subscriptionSection,
    * (5) live disclaimer visible ⇒ acc-disclaimer-live opens, (6) Tab reaches each summary then panel content.
    *
-   * HTML ids: #acc-profiles, #acc-copy, #acc-disclaimer-live, #acc-api-profile, #acc-plans, #acc-billing, #acc-instructions, #acc-definitions, #acc-help-support
+   * HTML ids: #acc-profiles, #acc-copy, #acc-disclaimer-live (data-accordion-group="accounts-top" — one open at a time).
+   * Setup stack under #settingsTab: data-accordion-group="setup-stack" (one open at a time; openDetailsByIds uses a short batch flag so two ids can open together without fighting).
    */
   const ACCOUNTS_SETUP_UX = {
     subscriptionScrollOpens: ['acc-plans'],
@@ -109,10 +109,23 @@
   };
 
   function openDetailsByIds(ids) {
-    (ids || []).forEach((id) => {
-      const el = document.getElementById(id);
-      if (el && el.tagName === 'DETAILS') el.open = true;
-    });
+    const list = (ids || [])
+      .map((id) => document.getElementById(id))
+      .filter((el) => el && el.tagName === 'DETAILS');
+    if (!list.length) return;
+    const root = document.documentElement;
+    root.dataset.btepAccordionBatch = '1';
+    try {
+      list.forEach((el) => {
+        el.open = true;
+      });
+    } finally {
+      queueMicrotask(() => {
+        try {
+          delete root.dataset.btepAccordionBatch;
+        } catch (_) {}
+      });
+    }
   }
 
   /** Collapse every Setup accordion under Accounts (e.g. when leaving for Trade). */
@@ -122,6 +135,115 @@
         d.open = false;
       });
     } catch (_) {}
+  }
+
+  /**
+   * Move keyboard focus into an opened accordion panel (Enter/Space on summary only).
+   */
+  function focusFirstFocusableInAccordionPanel(details) {
+    if (!details?.open) return;
+    const panel = details.querySelector(':scope > .setup-accordion__panel');
+    if (!panel) return;
+    const sel = [
+      'a[href]',
+      'button:not([disabled]):not([aria-hidden="true"])',
+      'input:not([disabled]):not([type="hidden"])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])'
+    ].join(', ');
+    requestAnimationFrame(() => {
+      try {
+        const cand = panel.querySelector(sel);
+        if (cand && typeof cand.focus === 'function') {
+          cand.focus({ preventScroll: true });
+        } else {
+          if (!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex', '-1');
+          panel.focus({ preventScroll: true });
+        }
+      } catch (_) {}
+    });
+  }
+
+  /** When user moved to Setup with the keyboard, land focus in the first opened accordion panel. */
+  function maybeFocusAccountsAccordionIfKeyboardTab(detailsId) {
+    const details = document.getElementById(detailsId);
+    if (!details?.open) return;
+    const tabBtn = document.getElementById('tab-accounts');
+    if (!tabBtn || document.activeElement !== tabBtn) return;
+    focusFirstFocusableInAccordionPanel(details);
+  }
+
+  /**
+   * Accordion groups (accounts-top, setup-stack): one open at a time per group.
+   * openDetailsByIds sets documentElement.btepAccordionBatch so multiple panels can open in one programmatic step.
+   * Keyboard disclosure moves focus into the opened panel.
+   */
+  const _accordionGroupBehaviorBound = new Set();
+  function initAccordionGroupBehavior(groupName) {
+    if (!groupName || _accordionGroupBehaviorBound.has(groupName)) return;
+    _accordionGroupBehaviorBound.add(groupName);
+    const groupSel = `[data-accordion-group="${groupName}"]`;
+    document.querySelectorAll(groupSel).forEach((el) => {
+      if (el.tagName !== 'DETAILS') return;
+      const summary = el.querySelector(':scope > summary');
+      let openedFromKeyboard = false;
+      summary?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') openedFromKeyboard = true;
+      });
+      el.addEventListener('toggle', () => {
+        if (!el.open) {
+          openedFromKeyboard = false;
+          return;
+        }
+        const batch = document.documentElement.dataset.btepAccordionBatch === '1';
+        if (!batch) {
+          document.querySelectorAll(groupSel).forEach((other) => {
+            if (other !== el && other.tagName === 'DETAILS' && other.open) other.open = false;
+          });
+        }
+        requestAnimationFrame(() => {
+          try {
+            if (!batch) summary?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          } catch (_) {}
+          if (openedFromKeyboard) {
+            openedFromKeyboard = false;
+            focusFirstFocusableInAccordionPanel(el);
+          }
+        });
+      });
+    });
+  }
+
+  /** Setup stack: keyboard open moves focus into panel (exclusive group uses openDetailsByIds to open pairs). */
+  let _setupAccordionKeyboardBound = false;
+  function initSetupAccordionKeyboardFocus() {
+    if (_setupAccordionKeyboardBound) return;
+    const root = document.getElementById('settingsTab');
+    if (!root) return;
+    _setupAccordionKeyboardBound = true;
+    root.querySelectorAll('details.setup-accordion').forEach((details) => {
+      if (details.dataset.btepAccordionKbBound === '1') return;
+      details.dataset.btepAccordionKbBound = '1';
+      const summary = details.querySelector(':scope > summary');
+      if (!summary) return;
+      let openedFromKeyboard = false;
+      summary.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') openedFromKeyboard = true;
+      });
+      details.addEventListener('toggle', () => {
+        if (!details.open) {
+          openedFromKeyboard = false;
+          return;
+        }
+        requestAnimationFrame(() => {
+          if (openedFromKeyboard) {
+            openedFromKeyboard = false;
+            focusFirstFocusableInAccordionPanel(details);
+          }
+        });
+      });
+    });
   }
 
   function hideProfileSavedNextBanner() {
@@ -247,18 +369,26 @@
     return state.profiles.filter(p => (type === 'live' ? p.type === 'live' : p.type !== 'live')).length;
   }
 
+  /** Plain text when the live profile cap is reached (no HTML; used under the Paper/Live switch). */
+  function getLiveSlotCapHintPlain() {
+    if (state.planId === 'pro') {
+      return 'Live is full on Pro (one live profile). Premium adds more live slots. Open Plans in Setup, or remove a live profile in Trading profiles to replace it.';
+    }
+    return `Every live slot for your plan is in use (${countByType('live')} of ${maxLive()}). Remove a live profile in Trading profiles before adding another.`;
+  }
+
+  /** One line under Trading profiles when live slots are full (no duplicate long legal copy). */
+  function getLiveSlotProfilesCalloutPlain() {
+    if (state.planId === 'pro') {
+      return 'All live slots are used on Pro. Remove a live profile below or upgrade in Setup.';
+    }
+    return 'Every live slot for your plan is in use. Remove a live profile below or open Setup for upgrade options.';
+  }
+
   /** True when the user cannot add another live profile (live slot cap for current plan). */
   function isAddProfileLiveSlotExhausted() {
     if (!planFeature('liveTrading')) return false;
     return countByType('live') >= maxLive();
-  }
-
-  /** Toast copy when Add Profile → Live is blocked by plan limits (Pro vs Premium). */
-  function getToastLiveProfileSlotsExhausted() {
-    if (state.planId === 'premium') {
-      return `All ${maxLive()} live profile slots are in use. Remove a live profile to add another, or manage accounts under Trading profiles.`;
-    }
-    return 'Pro includes 1 live trading profile — yours is already set up. Adding a second live account is a Premium feature (up to 5 live). Upgrade under Plans & subscription, or remove your live profile to replace it with another Binance identity.';
   }
 
   /**
@@ -270,36 +400,29 @@
     const setupType = document.getElementById('setupProfileType');
     const hint = document.getElementById('setupLiveSlotsHint');
     const exhausted = isAddProfileLiveSlotExhausted();
+    const wantsLive = setupType && setupType.value === 'live';
 
     if (setupLive) {
-      setupLive.disabled = !!exhausted;
-      setupLive.setAttribute('aria-disabled', exhausted ? 'true' : 'false');
-      setupLive.classList.toggle('toggle-option--plan-locked', exhausted);
+      setupLive.disabled = false;
+      setupLive.removeAttribute('aria-disabled');
+      setupLive.classList.toggle('toggle-option--plan-locked', !!exhausted);
       setupLive.title = exhausted
         ? (state.planId === 'pro'
-          ? 'Pro allows 1 live profile (yours is full). Premium unlocks multiple live accounts.'
-          : 'Live profile limit reached for your plan.')
+          ? 'Live slots are full on Pro. See the note under the switch or upgrade to Premium for more live profiles.'
+          : 'Live profile limit reached for your plan. See the note under the switch.')
         : '';
     }
 
     if (hint) {
-      if (exhausted && planFeature('liveTrading')) {
+      if (exhausted && planFeature('liveTrading') && wantsLive) {
         hint.classList.remove('hidden');
-        hint.innerHTML = state.planId === 'pro'
-          ? '<strong>Live is full on Pro.</strong> You already use your one live slot. <strong>Multiple live accounts</strong> (up to 5) are a <strong>Premium</strong> feature — upgrade under <strong>Plans &amp; subscription status</strong>, or delete your live profile here to add a different one.'
-          : `<strong>Live slots full</strong> (${countByType('live')}/${maxLive()}). Remove a live profile to add another.`;
+        hint.textContent = getLiveSlotCapHintPlain();
+        hint.classList.add('setup-live-slots-hint--pulse');
+        setTimeout(() => hint.classList.remove('setup-live-slots-hint--pulse'), 900);
       } else {
         hint.classList.add('hidden');
         hint.textContent = '';
       }
-    }
-
-    if (exhausted && setupType && setupType.value === 'live' && setupTestnet && setupLive) {
-      setupTestnet.classList.add('active');
-      setupLive.classList.remove('active');
-      setupType.value = 'testnet';
-      const ld = elements.liveDisclaimer || document.getElementById('liveDisclaimer');
-      if (ld) ld.classList.add('hidden');
     }
   }
 
@@ -761,6 +884,13 @@
         showToast(formatUserError(e, 'Some controls may be limited. Sign out is still available.'), 'warning');
       } catch (_) {}
     }
+    try {
+      initAccordionGroupBehavior('accounts-top');
+      initAccordionGroupBehavior('setup-stack');
+    } catch (_) {}
+    try {
+      initSetupAccordionKeyboardFocus();
+    } catch (_) {}
     ensureSignOutDelegationOnApp();
     wireSignOutButtonsDirect();
     // Initialize feedback/support handlers
@@ -822,8 +952,7 @@
 
     // Stop polling when logged out
     stopFeedbackPolling();
-    toastDedupeKey = '';
-    toastDedupeAt = 0;
+    toastRecentByKey.clear();
     btepLastSubscriptionToastText = '';
     btepLastSubscriptionToastAt = 0;
   }
@@ -962,7 +1091,9 @@
     elements.expandBtn = document.getElementById('expandBtn');
     elements.logoIcon = document.querySelector('.logo-icon');
     elements.connectionStatus = document.getElementById('connectionStatus');
+    elements.headerStatusCluster = document.getElementById('headerStatusCluster');
     elements.headerStatusDot = document.getElementById('headerStatusDot');
+    elements.headerStatusMode = document.getElementById('headerStatusMode');
     elements.tradeTabBtn = document.querySelector('.tab-btn[data-tab="trade"]');
     
     // Views
@@ -1215,7 +1346,8 @@
         // Merge backend settings (including disclaimerAccepted) with local settings
         if (syncData.settings) {
           const localSettings = await StorageModule.getSettings() || {};
-          const mergedSettings = { ...localSettings, ...syncData.settings };
+          // Local wins so server cannot mark disclaimer accepted over an explicit local "not accepted".
+          const mergedSettings = { ...syncData.settings, ...localSettings };
           await StorageModule.saveSettings(mergedSettings);
         }
 
@@ -1667,6 +1799,14 @@
         });
       });
     }
+
+    const accLiveRiskAccept = document.getElementById('acc-live-risk-accept');
+    if (accLiveRiskAccept) {
+      accLiveRiskAccept.addEventListener('toggle', () => {
+        if (!accLiveRiskAccept.open) return;
+        document.getElementById('liveDisclaimer')?.classList.remove('hidden');
+      });
+    }
     
     // Old API key form (keep for backwards compatibility, but deprecate)
     if (elements.saveApiKeys) {
@@ -1736,7 +1876,7 @@
         void setSetupProfileFormTypeOnly('live');
       });
     }
-    
+
     // Toggle visibility buttons
     document.querySelectorAll('.toggle-visibility').forEach(btn => {
       btn.addEventListener('click', () => toggleInputVisibility(btn.dataset.target));
@@ -2004,57 +2144,57 @@
           showToast('Please check the acknowledgment box first', 'warning');
           return;
         }
-        const settings = await StorageModule.getSettings() || {};
-        settings.disclaimerAccepted = true;
-        settings.disclaimerAcceptedAt = Date.now();
-        await StorageModule.saveSettings(settings);
+        try {
+          const settings = await StorageModule.getSettings() || {};
+          settings.disclaimerAccepted = true;
+          settings.disclaimerAcceptedAt = Date.now();
+          await StorageModule.saveSettings(settings);
 
-        if (btepPendingUpdateKeysModalSave) {
-          const p = btepPendingUpdateKeysModalSave;
-          btepPendingUpdateKeysModalSave = null;
-          resetAcceptRiskButtonLabel();
-          try {
-            await applyUpdateKeysSaveFromModalPayload(p);
-            showToast('Live keys saved. Your acceptance is on file.', 'success', { action: ACTIVITY_ACTION.ACCOUNTS_KEYS_UPDATED });
-          } catch (e) {
-            showToast(e.message || 'Failed to save keys', 'error');
+          if (btepPendingUpdateKeysModalSave) {
+            const p = btepPendingUpdateKeysModalSave;
+            btepPendingUpdateKeysModalSave = null;
+            resetAcceptRiskButtonLabel();
+            try {
+              await applyUpdateKeysSaveFromModalPayload(p);
+              showToast('Live keys saved. Your acceptance is on file.', 'success', { action: ACTIVITY_ACTION.ACCOUNTS_KEYS_UPDATED });
+            } catch (e) {
+              showToast(e.message || 'Failed to save keys', 'error');
+            }
+            state.pendingAccountsLiveDisclaimer = false;
+            document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
+            syncHeaderTradeEnvironmentDot();
+            updateAccountIndicator();
+            updateTradingModeSwitcher();
+            return;
           }
-          syncHeaderTradeEnvironmentDot();
-          updateAccountIndicator();
-          updateTradingModeSwitcher();
-          return;
-        }
 
-        const resumeSave = btepResumeSetupSaveAfterDisclaimer;
-        if (resumeSave) {
-          btepDisclaimerBypassForNextSave = true;
-          try {
-            await handleSetupSaveProfile();
-          } finally {
-            btepDisclaimerBypassForNextSave = false;
+          const resumeSave = btepResumeSetupSaveAfterDisclaimer;
+          if (resumeSave) {
+            btepDisclaimerBypassForNextSave = true;
+            try {
+              await handleSetupSaveProfile();
+            } finally {
+              btepDisclaimerBypassForNextSave = false;
+            }
+            resetAcceptRiskButtonLabel();
+            state.pendingAccountsLiveDisclaimer = false;
+            document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
+            syncHeaderTradeEnvironmentDot();
+            updateAccountIndicator();
+            updateTradingModeSwitcher();
+            return;
           }
-          resetAcceptRiskButtonLabel();
-          syncHeaderTradeEnvironmentDot();
-          updateAccountIndicator();
-          updateTradingModeSwitcher();
-          return;
-        }
 
-        showToast('Risk disclaimer accepted. Live trading enabled.', 'success');
-        const wasPending = state.pendingAccountsLiveDisclaimer;
-        state.pendingAccountsLiveDisclaimer = false;
-        document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
-        if (wasPending) {
-          await quickSwitchTradingMode('live');
+          showToast('Risk disclaimer accepted. Live trading enabled.', 'success');
+          const wasPending = state.pendingAccountsLiveDisclaimer;
+          state.pendingAccountsLiveDisclaimer = false;
+          document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
+          if (wasPending) {
+            await quickSwitchTradingMode('live');
+          }
+        } finally {
+          void refreshAccountsLiveDisclaimerSection();
         }
-      });
-    }
-
-    // Open Dashboard button
-    const openDashboardBtn = document.getElementById('openDashboardBtn');
-    if (openDashboardBtn) {
-      openDashboardBtn.addEventListener('click', () => {
-        goToProfilesAndSetup(true);
       });
     }
 
@@ -2131,6 +2271,43 @@
 
     // Sign out: document capture handler from bindLogoutCaptureOnce() (initialize).
 
+    // Setup shortcuts from Accounts (Plans, Add profile, Live disclaimer)
+    const appRoot = document.getElementById('appContainer');
+    if (appRoot && !appRoot.dataset.btepSetupJumpBound) {
+      appRoot.dataset.btepSetupJumpBound = '1';
+      appRoot.addEventListener('click', (e) => {
+        const plansBtn = e.target.closest('[data-btep-jump-setup-plans]');
+        if (plansBtn) {
+          e.preventDefault();
+          goToProfilesAndSetup(true);
+          setTimeout(() => {
+            expandSubscriptionPlansAccordion();
+            document.getElementById('subscriptionSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+          return;
+        }
+        const addBtn = e.target.closest('[data-btep-jump-setup-add-profile]');
+        if (addBtn) {
+          e.preventDefault();
+          goToProfilesAndSetup(true);
+          setTimeout(() => {
+            openDetailsByIds(['acc-api-profile']);
+            scrollSetupToAddProfileForm();
+          }, 120);
+          return;
+        }
+        const liveAccBtn = e.target.closest('[data-btep-jump-setup-live-accept]');
+        if (liveAccBtn) {
+          e.preventDefault();
+          goToProfilesAndSetup(true);
+          setTimeout(() => {
+            openDetailsByIds(['acc-api-profile', 'acc-live-risk-accept']);
+            document.getElementById('acc-live-risk-accept')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 120);
+        }
+      });
+    }
+
     // Update notification badge on load
     updateNotificationBadge();
     updateLogsBadge();
@@ -2162,11 +2339,11 @@
       if (isPremium) {
         planBadge.className = 'plan-badge premium';
         planBadge.textContent = 'Premium · Active';
-        planBadge.title = 'Premium: up to 5 live accounts and copy trading.';
+        planBadge.title = 'Premium: up to five live accounts and copy trading.';
       } else if (sub.plan === 'pro' && isActive) {
         planBadge.className = 'plan-badge pro';
         planBadge.textContent = 'Pro · Active';
-        planBadge.title = 'Pro: 1 live account, advanced stops and targets.';
+        planBadge.title = 'Pro: one live account, advanced stops and targets.';
       } else if (sub.plan === 'pro' || sub.plan === 'premium') {
         planBadge.className = sub.plan === 'premium' ? 'plan-badge premium' : 'plan-badge pro';
         planBadge.textContent = sub.plan === 'premium' ? 'Premium (inactive)' : 'Pro (inactive)';
@@ -2179,20 +2356,20 @@
     }
     if (planSubtitle) {
       if (isPremium) {
-        planSubtitle.textContent = 'Premium — multi-live execution & copy trading.';
+        planSubtitle.textContent = 'Premium: multi-live execution and copy trading.';
       } else if (isPro) {
-        planSubtitle.textContent = 'Pro — 1 live account, full trade tools below.';
+        planSubtitle.textContent = 'Pro: one live account and full trade tools below.';
       } else if (sub.plan === 'pro' || sub.plan === 'premium') {
-        planSubtitle.textContent = 'Paid plan on file but not active — check Setup → Subscription.';
+        planSubtitle.textContent = 'Paid plan on file but not active. Check Setup, Subscription.';
       } else {
-        planSubtitle.textContent = 'Paper & testnet stay free. Use Setup to subscribe for live.';
+        planSubtitle.textContent = 'Paper and testnet stay free. Use Setup to subscribe for live.';
       }
     }
     
     if (state.profiles.length === 0) {
       container.innerHTML = `
         <div class="empty-profiles">
-          <p>No profiles yet. Open the <strong>Setup</strong> section below, then <strong>API keys &amp; profiles</strong>, to add keys.</p>
+          <p>No profiles yet. Open <strong>Setup</strong>, then <strong>API keys &amp; profiles</strong>, and use <strong>Add New Profile</strong>.</p>
         </div>
       `;
       if (upgradeDiv) upgradeDiv.classList.add('hidden');
@@ -2299,6 +2476,7 @@
     renderCopyTradeSection();
     void refreshAccountsLiveDisclaimerSection();
     syncAccountsAccordionUx();
+    try { renderSetupProfiles(); } catch (_) {}
   }
 
   /**
@@ -2492,7 +2670,6 @@
       renderProfiles();
       renderActiveAccountSelection();
       updateConnectionStatusFromProfiles();
-      showToast(`Account ${enabled ? 'enabled' : 'disabled'}`, 'success', { action: ACTIVITY_ACTION.ACCOUNTS_TOGGLE });
     } catch (err) {
       console.error('[BTEP] Toggle profile error:', err);
       showToast(formatUserError(err, 'Failed to toggle account.'), 'error', { action: ACTIVITY_ACTION.ACCOUNTS_TOGGLE });
@@ -2502,74 +2679,39 @@
   }
 
   /**
-   * Render profiles mini-list in the Setup tab
+   * Compact slot counts under Trading profiles (same list as below for keys and toggles).
    */
   function renderSetupProfiles() {
-    const container = document.getElementById('setupProfilesList');
     const countEl = document.getElementById('setupProfileCount');
-    
+    const capCallout = document.getElementById('profilesLiveCapCallout');
     if (countEl) {
       const liveUsed = countByType('live');
       const paperUsed = countByType('testnet');
       const liveMax = maxLive();
       const paperMax = maxPaper();
-      countEl.textContent = `(${paperUsed}/${paperMax} paper · ${liveUsed}/${liveMax} live)`;
+      if (state.profiles.length === 0) {
+        countEl.textContent = '';
+        countEl.classList.add('hidden');
+      } else {
+        countEl.classList.remove('hidden');
+        countEl.textContent = `Paper ${paperUsed} of ${paperMax} · Live ${liveUsed} of ${liveMax}`;
+        countEl.title = 'Profiles on this device. Keys, rename, and delete live in the list below.';
+      }
     }
-    
-    if (!container) return;
-    
-    if (state.profiles.length === 0) {
-      container.innerHTML = '<p class="empty-text">No profiles saved yet</p>';
-      return;
+    if (capCallout) {
+      const capText = document.getElementById('profilesLiveCapCalloutText');
+      const showCap =
+        state.profiles.length > 0 &&
+        planFeature('liveTrading') &&
+        isAddProfileLiveSlotExhausted();
+      if (showCap) {
+        capCallout.classList.remove('hidden');
+        if (capText) capText.textContent = getLiveSlotProfilesCalloutPlain();
+      } else {
+        capCallout.classList.add('hidden');
+        if (capText) capText.textContent = '';
+      }
     }
-    
-    container.innerHTML = state.profiles.map(profile => {
-      const isTestnet = profile.type === 'testnet';
-      const balanceData = state.accountBalances[profile.id];
-      const hasStaleKeys = balanceData?.staleKeys === true;
-      // Mark stale-key profiles with a subtle attention state, but always offer
-      // Update Keys and Delete so users can manage their profiles proactively.
-      const staleClass = hasStaleKeys ? ' stale-keys' : '';
-      const staleHint = hasStaleKeys ? '<span class="profile-mini-warn" title="API keys may be invalid or expired" aria-label="Stale API keys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>' : '';
-      const typeLabel = isTestnet ? 'Paper &middot; Demo API' : 'Live &middot; Real API';
-      return `
-        <div class="profile-mini-item ${profile.type}${staleClass}">
-          <span class="profile-mini-icon" aria-hidden="true"><span class="profile-icon-dot"></span></span>
-          <div class="profile-mini-text">
-            <span class="profile-mini-name">${escapeHtml(profile.name)}</span>
-            <span class="profile-mini-type">${typeLabel}</span>
-          </div>
-          ${staleHint}
-          <div class="profile-mini-actions">
-            <button class="profile-mini-action update-keys"
-                    data-update-keys="${profile.id}"
-                    data-profile-name="${escapeHtml(profile.name)}"
-                    data-profile-type="${profile.type}"
-                    title="Update API keys for ${escapeHtml(profile.name)}"
-                    aria-label="Update API keys"><svg class="update-keys-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="16" r="3.5"/><path d="M10.5 14.5 19 6"/><path d="M16.5 8.5 20 5"/><path d="M18.5 6.5 22 3"/></svg></button>
-            <button class="profile-mini-action delete"
-                    data-delete-profile="${profile.id}"
-                    title="Delete ${escapeHtml(profile.name)}"
-                    aria-label="Delete profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    container.querySelectorAll('.profile-mini-action.delete').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await deleteProfile(btn.dataset.deleteProfile);
-      });
-    });
-
-    container.querySelectorAll('.profile-mini-action.update-keys').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openUpdateKeysModal(btn.dataset.updateKeys, btn.dataset.profileName, btn.dataset.profileType);
-      });
-    });
-
     try { syncSetupAddProfileLiveSlotsUi(); } catch (_) {}
   }
 
@@ -2716,7 +2858,7 @@
       const st = await StorageModule.getSettings();
       if (!st?.disclaimerAccepted) {
         btepPendingUpdateKeysModalSave = { profileId, apiKey, secretKey, type };
-        showToast('To save live API keys you must accept the risk disclaimer in Setup first. Nothing was stored.', 'warning', { durationMs: 9500 });
+        showToast('Accept the live risk disclaimer in Setup before saving these keys.', 'warning', { durationMs: 8000 });
         closeUpdateKeysModal();
         await openLiveDisclaimerForBlockedLiveSave();
         if (saveBtn) { saveBtn.textContent = 'Update Keys'; }
@@ -2786,25 +2928,82 @@
   let btepPendingUpdateKeysModalSave = null;
 
   /**
-   * Header dot: green = paper/testnet context, red = LIVE (connected or not — real stakes).
+   * Header dot + mode label: grey = no profiles; amber = profiles exist but none enabled;
+   * green = Paper ready/connected or connected live; red pulse = Live + enabled but not connected.
    */
   function syncHeaderTradeEnvironmentDot() {
     const dot = elements.headerStatusDot;
     if (!dot) return;
+    const cluster = elements.headerStatusCluster;
+    const modeEl = elements.headerStatusMode;
     const liveContext = state.accountType === 'live';
-    dot.classList.remove('live-env', 'paper-env', 'online', 'offline');
+    const modeShort = liveContext ? 'Live' : 'Paper';
+    const profiles = Array.isArray(state.profiles) ? state.profiles : [];
+    const hasAnyProfile = profiles.length > 0;
+    const hasEnabledProfile =
+      hasAnyProfile && !profiles.every(p => p.enabled === false);
+
+    dot.classList.remove(
+      'live-env',
+      'paper-env',
+      'online',
+      'offline',
+      'accounts-ready',
+      'header-dot--idle',
+      'header-dot--needs-enable'
+    );
+
+    const setCluster = (title, modeText) => {
+      if (cluster) {
+        cluster.title = title;
+        cluster.setAttribute('aria-label', title);
+      }
+      if (modeEl) modeEl.textContent = modeText || '';
+    };
+
+    if (!hasAnyProfile) {
+      dot.classList.add('header-dot--idle');
+      setCluster(
+        'No accounts on this device. Add a profile in Setup, Paper or Live, to trade.',
+        ''
+      );
+      return;
+    }
+
+    if (!hasEnabledProfile) {
+      dot.classList.add('header-dot--needs-enable');
+      setCluster(
+        `${modeShort}: every saved profile is off. Turn one on under Trading profiles to trade.`,
+        modeShort
+      );
+      return;
+    }
+
     if (state.isConnected) {
       dot.classList.add('online');
       dot.classList.add(liveContext ? 'live-env' : 'paper-env');
-      dot.title = liveContext
-        ? 'Connected — LIVE (real funds at risk)'
-        : 'Connected — Paper / testnet';
+      setCluster(
+        liveContext
+          ? 'Live: connected. Real funds. Stream active.'
+          : 'Paper: connected to testnet. Stream active.',
+        modeShort
+      );
+      return;
+    }
+
+    dot.classList.add('offline');
+    dot.classList.add(liveContext ? 'live-env' : 'paper-env');
+    if (liveContext) {
+      setCluster(
+        'Live: enabled profile but not connected. Orders will not run until the Binance stream connects.',
+        modeShort
+      );
     } else {
-      dot.classList.add('offline');
-      dot.classList.add(liveContext ? 'live-env' : 'paper-env');
-      dot.title = liveContext
-        ? 'LIVE — not connected (orders will not run until connected)'
-        : 'Disconnected — paper / testnet';
+      dot.classList.add('accounts-ready');
+      setCluster(
+        'Paper: enabled profile. The stream connects when you trade or refresh.',
+        modeShort
+      );
     }
   }
 
@@ -2827,7 +3026,7 @@
       cleared = true;
     }
     resetAcceptRiskButtonLabel();
-    if (cleared && opts.message) {
+    if (cleared && opts.message && !opts.silent) {
       showToast(opts.message, 'info');
     }
   }
@@ -2835,24 +3034,29 @@
   async function openLiveDisclaimerForBlockedLiveSave() {
     goToProfilesAndSetup(true);
     await setSetupProfileFormTypeOnly('live');
-    const accApi = document.getElementById('acc-api-profile');
-    const accDisc = document.getElementById('acc-disclaimer-live');
-    if (accApi) accApi.open = true;
-    if (accDisc) accDisc.open = true;
+    openDetailsByIds(['acc-api-profile', 'acc-live-risk-accept']);
+    const accAccept = document.getElementById('acc-live-risk-accept');
     const wrap = document.getElementById('liveDisclaimer');
     if (wrap) wrap.classList.remove('hidden');
+    const finalSection = document.getElementById('disclaimerFinalSection');
+    if (finalSection) finalSection.style.removeProperty('display');
+    try {
+      setDisclaimerCollapsed(false);
+    } catch (_) {}
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        accAccept?.querySelector?.('.setup-accordion__summary')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
     const acceptBtn = document.getElementById('acceptRiskBtn');
     if (acceptBtn && (btepResumeSetupSaveAfterDisclaimer || btepPendingUpdateKeysModalSave)) {
       if (!acceptBtn.dataset.btepAcceptRiskLabelDefault) {
         acceptBtn.dataset.btepAcceptRiskLabelDefault = acceptBtn.textContent.trim();
       }
       acceptBtn.textContent = btepPendingUpdateKeysModalSave
-        ? 'Accept disclaimer & save live keys'
-        : 'Accept disclaimer & save live profile';
+        ? 'Accept disclaimer and save live keys'
+        : 'Accept disclaimer and save live profile';
     }
-    setTimeout(() => {
-      document.getElementById('disclaimerFinalSection')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }, 160);
   }
 
   async function applyUpdateKeysSaveFromModalPayload(p) {
@@ -3008,16 +3212,12 @@
         return;
       }
       if (countByType('live') >= maxLive()) {
-        const planName = state.planRules?.name || 'your';
         const detail = state.planId === 'pro'
-          ? 'Pro includes 1 live profile. A second live account requires Premium (up to 5 live). Upgrade under Plans & subscription, or remove your live profile to replace it.'
-          : `Your ${planName} plan allows up to ${maxLive()} live account(s). Remove one to add another.`;
+          ? getLiveSlotCapHintPlain()
+          : `Your plan allows up to ${maxLive()} live account(s). Remove one in Trading profiles to add another.`;
         markProfileFormError(detail);
-        showToast(getToastLiveProfileSlotsExhausted(), 'warning', {
-          action: ACTIVITY_ACTION.ACCOUNTS_PROFILE_FORM,
-          durationMs: 8200
-        });
         void syncSetupAddProfileLiveSlotsUi();
+        document.getElementById('setupLiveSlotsHint')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
       }
     } else {
@@ -3081,7 +3281,7 @@
           'Live profiles use real funds on the exchange. Read the risk disclaimer below and accept it to finish saving. Your API keys are not stored until you do.'
         );
         showToast(
-          'Live profile not saved yet — accept the risk disclaimer in Setup to complete. Nothing is stored until you do.',
+          'Open Accept live disclaimer below, complete the checklist, then Save again. Nothing is stored until you accept.',
           'warning',
           { durationMs: 10000 }
         );
@@ -3810,7 +4010,7 @@
     if (hasLiveAccount) {
       const hasAccess = await StorageModule.hasPremiumAccess();
       if (!hasAccess) {
-        showToast('Live trading requires an active subscription', 'warning');
+        showToast('Live profiles need an active subscription. Open Setup, then Plans.', 'warning', { action: ACTIVITY_ACTION.ACCOUNTS_SELECTION });
       }
       
       const settings = await StorageModule.getSettings();
@@ -3867,14 +4067,11 @@
         }
         if (countByType('live') >= maxLive()) {
           const detail = state.planId === 'pro'
-            ? 'Pro includes 1 live profile. A second live account requires Premium (up to 5 live). Upgrade under Plans & subscription, or remove your live profile to replace it.'
-            : `Your plan allows up to ${maxLive()} live account(s). Remove one to add another.`;
+            ? getLiveSlotCapHintPlain()
+            : `Your plan allows up to ${maxLive()} live account(s). Remove one in Trading profiles to add another.`;
           showProfileError(detail);
-          showToast(getToastLiveProfileSlotsExhausted(), 'warning', {
-            action: ACTIVITY_ACTION.ACCOUNTS_PROFILE_FORM,
-            durationMs: 8200
-          });
           void syncSetupAddProfileLiveSlotsUi();
+          document.getElementById('setupLiveSlotsHint')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
       } else {
@@ -4059,13 +4256,19 @@
     
     // Reload
     state.profiles = await StorageModule.getAccounts(state.user?.uid);
+    await pruneCopyAllocationsToExistingProfiles();
     await reconcileTradingChainWithProfiles();
     renderProfiles();
     renderSetupProfiles();
     renderActiveAccountSelection();
     await loadSavedAccounts();
-    
-    showToast('Profile removed from this device.', 'success', { action: ACTIVITY_ACTION.ACCOUNTS_PROFILE_DELETED });
+
+    const noneLeft = state.profiles.length === 0;
+    showToast(
+      noneLeft ? 'Profile deleted. No accounts left on this device. Add one in Setup when you are ready.' : 'Profile removed.',
+      'success',
+      { action: ACTIVITY_ACTION.ACCOUNTS_PROFILE_DELETED }
+    );
   }
 
   /**
@@ -4079,7 +4282,6 @@
     const canUseLive = planFeature('liveTrading');
 
     if (target === 'live' && !canUseLive) {
-      showToast('Live trading requires an active subscription.', 'warning');
       goToProfilesAndSetup(true);
       setTimeout(() => {
         expandSubscriptionPlansAccordion();
@@ -4105,7 +4307,7 @@
         activeName = chosen.name;
       }
       goToProfilesAndSetup(true);
-      syncSetupFormToTradingIntent('testnet');
+      await syncSetupFormToTradingIntent('testnet');
       state.pendingAccountsLiveDisclaimer = false;
       await refreshAccountsLiveDisclaimerSection();
       scrollSetupToAddProfileForm();
@@ -4114,25 +4316,18 @@
       updateTradingModeSwitcher();
       renderActiveAccountSelection();
       renderCopyTradeSection();
-      showToast(
-        activeName ? `Paper trading — ${activeName}. Add or edit testnet keys below.` : 'Paper trading — add a testnet profile below.',
-        'success'
-      );
       return;
     }
 
     const candidates = state.profiles.filter(p => p.type === 'live' && p.enabled !== false);
 
     if (candidates.length === 0) {
-      showToast('No live account yet. Add one below.', 'info');
       goToProfilesAndSetup(true);
       setTimeout(async () => {
-        syncSetupFormToTradingIntent('live');
+        await syncSetupFormToTradingIntent('live');
         const s = await StorageModule.getSettings();
-        const liveDisc = elements.liveDisclaimer || document.getElementById('liveDisclaimer');
-        if (!s?.disclaimerAccepted && liveDisc) {
-          liveDisc.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else {
+        openDetailsByIds(['acc-api-profile', 'acc-live-risk-accept']);
+        if (s?.disclaimerAccepted) {
           scrollSetupToAddProfileForm();
         }
         document.getElementById('setupProfileName')?.focus();
@@ -4146,12 +4341,10 @@
         state.pendingAccountsLiveDisclaimer = false;
         await refreshAccountsLiveDisclaimerSection();
         goToProfilesAndSetup(true);
-        syncSetupFormToTradingIntent('live');
+        await syncSetupFormToTradingIntent('live');
         setTimeout(() => {
-          const liveDisc = elements.liveDisclaimer || document.getElementById('liveDisclaimer');
-          liveDisc?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          openDetailsByIds(['acc-api-profile', 'acc-live-risk-accept']);
         }, 140);
-        showToast('Please accept the risk disclaimer in Setup to activate Live trading.', 'warning');
         return;
       }
       state.pendingAccountsLiveDisclaimer = false;
@@ -4161,7 +4354,7 @@
     await saveActiveProfileIds([profile.id]);
     await reconcileTradingChainWithProfiles();
 
-    syncSetupFormToTradingIntent(targetType);
+    await syncSetupFormToTradingIntent(targetType);
     goToProfilesAndSetup(true);
     scrollSetupToAddProfileForm();
     setTimeout(() => document.getElementById('setupProfileName')?.focus(), 150);
@@ -4171,7 +4364,6 @@
     renderActiveAccountSelection();
     renderCopyTradeSection();
 
-    showToast(`Live trading — ${profile.name}. Keys and account type are set to Live below.`, 'success');
     state.pendingAccountsLiveDisclaimer = false;
     await refreshAccountsLiveDisclaimerSection();
   }
@@ -4230,9 +4422,21 @@
     const uid = state.user.uid;
     const enabled = state.profiles.filter(p => p.enabled !== false);
     if (!enabled.length) {
+      state.activeProfileIds = [];
+      await saveActiveProfileIds([]);
+      try {
+        await StorageModule.setMainAccount(uid, null);
+      } catch (_) {}
+      if (state.profiles.length === 0 && Object.keys(state.copyAllocations || {}).length) {
+        state.copyAllocations = {};
+        try {
+          await StorageModule.saveCopyAllocations(uid, {});
+        } catch (_) {}
+      }
       updateAccountIndicator();
       updateTradingModeSwitcher();
       updateHeaderContextStrip();
+      syncHeaderTradeEnvironmentDot();
       return;
     }
 
@@ -4430,7 +4634,7 @@
     statusEl.innerHTML = `
       <div class="copy-trade-active">
         <span class="copy-trade-dot active"></span>
-        <span><strong>Copy mode is ON</strong> — your next trade runs on <strong>${activeProfiles.length}</strong> enabled accounts (1–5).</span>
+        <span><strong>Copy mode is ON.</strong> Your next trade runs on <strong>${activeProfiles.length}</strong> enabled accounts (up to five).</span>
       </div>
       <div class="copy-alloc-section">
         <div class="copy-alloc-label">Notional % per account (optional)</div>
@@ -5074,12 +5278,29 @@
             closeAllAccountsSetupAccordions();
             openDetailsByIds(['acc-profiles', ...ACCOUNTS_SETUP_UX.setupScrollOpens]);
             document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            requestAnimationFrame(() => {
+              try {
+                maybeFocusAccountsAccordionIfKeyboardTab('acc-api-profile');
+              } catch (_) {}
+            });
           } else if (Array.isArray(state.profiles) && state.profiles.length === 0) {
             closeAllAccountsSetupAccordions();
             openDetailsByIds(['acc-profiles', 'acc-api-profile']);
             document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            requestAnimationFrame(() => {
+              try {
+                maybeFocusAccountsAccordionIfKeyboardTab('acc-api-profile');
+              } catch (_) {}
+            });
           } else {
             closeAllAccountsSetupAccordions();
+            openDetailsByIds(['acc-profiles']);
+            requestAnimationFrame(() => {
+              try {
+                document.getElementById('acc-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                maybeFocusAccountsAccordionIfKeyboardTab('acc-profiles');
+              } catch (_) {}
+            });
           }
         } catch (_) {}
       });
@@ -7385,12 +7606,17 @@
    */
   async function refreshAccountsLiveDisclaimerSection() {
     const el = document.getElementById('liveDisclaimerSection');
+    const redirect = document.getElementById('accountsDisclaimerRedirect');
     if (!el) return;
     const settings = await StorageModule.getSettings();
-    if (settings?.disclaimerAccepted || !state.pendingAccountsLiveDisclaimer) {
-      el.classList.add('hidden');
-    } else {
+    const showFull = !settings?.disclaimerAccepted && state.pendingAccountsLiveDisclaimer;
+    if (showFull) {
       el.classList.remove('hidden');
+    } else {
+      el.classList.add('hidden');
+    }
+    if (redirect) {
+      redirect.classList.toggle('hidden', !!showFull);
     }
     syncAccountsAccordionUx();
   }
@@ -7399,17 +7625,17 @@
    * Sync Setup API Connection toggle + live disclaimer (Setup tab only).
    * Disclaimer is shown only for Live; Paper always hides it.
    */
-  function syncSetupTabMode(type) {
+  async function syncSetupTabMode(type) {
     const testnetToggleEl = elements.testnetToggle || document.getElementById('testnetToggle');
     const liveToggleEl = elements.liveToggle || document.getElementById('liveToggle');
     const neutral = type === 'none' || type === 'neutral';
     if (testnetToggleEl) testnetToggleEl.classList.toggle('active', !neutral && type === 'testnet');
     if (liveToggleEl) liveToggleEl.classList.toggle('active', !neutral && type === 'live');
 
-    const liveDisclaimerEl = elements.liveDisclaimer || document.getElementById('liveDisclaimer');
-    if (liveDisclaimerEl) {
-      if (neutral) liveDisclaimerEl.classList.add('hidden');
-      else liveDisclaimerEl.classList.toggle('hidden', type !== 'live');
+    if (neutral || type === 'testnet' || type === 'none') {
+      await syncSetupLiveRiskAccordionsForType('testnet');
+    } else {
+      await syncSetupLiveRiskAccordionsForType('live');
     }
 
     updateTradingModeSwitcher();
@@ -7419,6 +7645,41 @@
    * After the last profile is removed: disconnect API client, clear Setup toggles,
    * and refresh indicators so the app reads as "no account" (not stuck on Paper/Live).
    */
+  async function pruneCopyAllocationsToExistingProfiles() {
+    if (!state.user?.uid) return;
+    const ids = new Set(state.profiles.map(p => p.id));
+    let changed = false;
+    const next = { ...state.copyAllocations };
+    for (const k of Object.keys(next)) {
+      if (!ids.has(k)) {
+        delete next[k];
+        changed = true;
+      }
+    }
+    if (changed) {
+      state.copyAllocations = next;
+      try {
+        await StorageModule.saveCopyAllocations(state.user.uid, next);
+      } catch (_) {}
+    }
+  }
+
+  function resetSetupAddProfileFormWarmState() {
+    extensionConnectionTestPassed = false;
+    extensionConnectionBinanceUid = null;
+    ['setupProfileName', 'setupProfileApiKey', 'setupProfileSecretKey'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    document.getElementById('setupProfileError')?.classList.add('hidden');
+    document.getElementById('setupProfileSuccess')?.classList.add('hidden');
+    const setupBtn = document.getElementById('setupSaveProfileBtn');
+    if (setupBtn?.dataset?.updateKeysId) delete setupBtn.dataset.updateKeysId;
+    const heading = document.getElementById('setupProfileFormHeading');
+    if (heading) heading.textContent = 'Add New Profile';
+    updateSaveButtonState();
+  }
+
   function clearTradingSessionWhenNoProfiles() {
     try {
       state.isConnected = false;
@@ -7431,16 +7692,46 @@
         BinanceAPI.configure({ apiKey: '', secretKey: '', isTestnet: true });
       }
       document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
-      syncSetupTabMode('none');
-      void setSetupProfileFormTypeOnly('testnet');
+      void syncSetupTabMode('none');
+      resetSetupAddProfileFormWarmState();
+      void setSetupProfileFormTypeOnly('testnet', { silentDisclaimerClear: true });
       updateConnectionStatus(false);
       updateAccountIndicator();
       updateTradingModeSwitcher();
       updateHeaderContextStrip();
+      syncHeaderTradeEnvironmentDot();
       try { renderCopyTradeSection(); } catch (_) {}
+      try { syncSetupAddProfileLiveSlotsUi(); } catch (_) {}
       syncAccountsAccordionUx();
     } catch (e) {
       console.warn('[BTEP] clearTradingSessionWhenNoProfiles:', e.message);
+    }
+  }
+
+  /**
+   * Setup tab: show or hide the two live-risk accordions (read vs accept) from trading kind.
+   */
+  async function syncSetupLiveRiskAccordionsForType(tradingKind) {
+    const readAcc = document.getElementById('acc-live-risk-read');
+    const acceptAcc = document.getElementById('acc-live-risk-accept');
+    const liveDisclaimerEl = elements.liveDisclaimer || document.getElementById('liveDisclaimer');
+    if (!readAcc && !acceptAcc) return;
+
+    if (tradingKind !== 'live') {
+      readAcc?.classList.add('hidden');
+      acceptAcc?.classList.add('hidden');
+      if (liveDisclaimerEl) liveDisclaimerEl.classList.add('hidden');
+      return;
+    }
+
+    readAcc?.classList.remove('hidden');
+    const settings = await StorageModule.getSettings();
+    if (!settings?.disclaimerAccepted) {
+      acceptAcc?.classList.remove('hidden');
+      if (liveDisclaimerEl) liveDisclaimerEl.classList.remove('hidden');
+    } else {
+      acceptAcc?.classList.add('hidden');
+      if (liveDisclaimerEl) liveDisclaimerEl.classList.add('hidden');
     }
   }
 
@@ -7449,10 +7740,9 @@
    * Paper never shows the disclaimer; Live shows it until accepted (then hidden).
    * Does not change API Connection toggles or active trading profile.
    */
-  async function setSetupProfileFormTypeOnly(type) {
+  async function setSetupProfileFormTypeOnly(type, opts = {}) {
     const t = type === 'live' ? 'live' : 'testnet';
     if (t === 'live' && !planFeature('liveTrading')) {
-      showToast('Live API profiles require an active subscription.', 'warning');
       goToProfilesAndSetup(true);
       setTimeout(() => {
         expandSubscriptionPlansAccordion();
@@ -7461,48 +7751,46 @@
       return;
     }
 
-    if (t === 'live' && isAddProfileLiveSlotExhausted()) {
-      showToast(getToastLiveProfileSlotsExhausted(), 'warning', {
-        action: ACTIVITY_ACTION.ACCOUNTS_PROFILE_FORM,
-        durationMs: 8200
-      });
-      void syncSetupAddProfileLiveSlotsUi();
-      return;
-    }
-
     const setupTestnet = document.getElementById('setupProfileTestnetBtn');
     const setupLive = document.getElementById('setupProfileLiveBtn');
     const setupType = document.getElementById('setupProfileType');
+
+    if (t === 'live' && isAddProfileLiveSlotExhausted()) {
+      if (setupTestnet) setupTestnet.classList.remove('active');
+      if (setupLive) setupLive.classList.add('active');
+      if (setupType) setupType.value = 'live';
+      void syncSetupAddProfileLiveSlotsUi();
+      await syncSetupLiveRiskAccordionsForType('live');
+      requestAnimationFrame(() => {
+        document.getElementById('setupLiveSlotsHint')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+      return;
+    }
+
     if (setupTestnet) setupTestnet.classList.toggle('active', t === 'testnet');
     if (setupLive) setupLive.classList.toggle('active', t === 'live');
     if (setupType) setupType.value = t;
 
-    const liveDisclaimerEl = elements.liveDisclaimer || document.getElementById('liveDisclaimer');
-    if (!liveDisclaimerEl) return;
-
     if (t === 'testnet') {
       clearLiveSaveDisclaimerFlow({
-        message: 'Switched to paper — any pending live save was cancelled. No live keys were stored.'
+        message: 'Switched to paper. Pending live save was cancelled. No live keys were stored.',
+        silent: !!opts.silentDisclaimerClear
       });
-      liveDisclaimerEl.classList.add('hidden');
+      await syncSetupLiveRiskAccordionsForType('testnet');
+      void syncSetupAddProfileLiveSlotsUi();
       return;
     }
 
-    const settings = await StorageModule.getSettings();
-    if (!settings?.disclaimerAccepted) {
-      liveDisclaimerEl.classList.remove('hidden');
-    } else {
-      liveDisclaimerEl.classList.add('hidden');
-    }
+    await syncSetupLiveRiskAccordionsForType('live');
   }
 
   /**
    * Align Setup for trading: API Connection + Add New Profile account type + live disclaimer visibility.
    * Used when paid users change mode from Accounts header pills, Setup API Connection toggle, or quick-switch success.
    */
-  function syncSetupFormToTradingIntent(type) {
+  async function syncSetupFormToTradingIntent(type) {
     const t = type === 'live' ? 'live' : 'testnet';
-    syncSetupTabMode(t);
+    await syncSetupTabMode(t);
     const setupTestnet = document.getElementById('setupProfileTestnetBtn');
     const setupLive = document.getElementById('setupProfileLiveBtn');
     const setupType = document.getElementById('setupProfileType');
@@ -7526,7 +7814,6 @@
       const hasAccess = planFeature('liveTrading');
 
       if (!hasAccess) {
-        showToast('Live trading requires an active subscription.', 'warning');
         goToProfilesAndSetup(true);
         setTimeout(() => {
           expandSubscriptionPlansAccordion();
@@ -7535,18 +7822,9 @@
         }, 100);
         return;
       }
-
-      elements.liveDisclaimer?.classList.remove('hidden');
-
-      const settings = await StorageModule.getSettings();
-      if (!settings.disclaimerAccepted) {
-        showToast('Accept the risk disclaimer to complete the switch to Live', 'warning');
-      }
-    } else {
-      elements.liveDisclaimer?.classList.add('hidden');
     }
-    
-    syncSetupFormToTradingIntent(type);
+
+    await syncSetupFormToTradingIntent(type);
     
     state.accountType = type;
     
@@ -7566,7 +7844,7 @@
       await StorageModule.setActiveAccount(profile.id, state.user?.uid);
       await loadAccount(profile.id);
     } else if (state.profiles.length === 0) {
-      syncSetupTabMode('none');
+      await syncSetupTabMode('none');
       updateAccountIndicator();
     }
     
@@ -7594,76 +7872,79 @@
       showToast('Please check the acknowledgment box first', 'warning');
       return;
     }
+    try {
+      const settings = await StorageModule.getSettings() || {};
+      settings.disclaimerAccepted = true;
+      settings.disclaimerAcceptedAt = Date.now();
+      await StorageModule.saveSettings(settings);
 
-    const settings = await StorageModule.getSettings() || {};
-    settings.disclaimerAccepted = true;
-    settings.disclaimerAcceptedAt = Date.now();
-    await StorageModule.saveSettings(settings);
-
-    if (btepPendingUpdateKeysModalSave) {
-      const p = btepPendingUpdateKeysModalSave;
-      btepPendingUpdateKeysModalSave = null;
-      resetAcceptRiskButtonLabel();
-      try {
-        await applyUpdateKeysSaveFromModalPayload(p);
-        showToast('Live keys saved. Your acceptance is on file.', 'success', { action: ACTIVITY_ACTION.ACCOUNTS_KEYS_UPDATED });
-      } catch (e) {
-        showToast(e.message || 'Failed to save keys', 'error');
+      if (btepPendingUpdateKeysModalSave) {
+        const p = btepPendingUpdateKeysModalSave;
+        btepPendingUpdateKeysModalSave = null;
+        resetAcceptRiskButtonLabel();
+        try {
+          await applyUpdateKeysSaveFromModalPayload(p);
+          showToast('Live keys saved. Your acceptance is on file.', 'success', { action: ACTIVITY_ACTION.ACCOUNTS_KEYS_UPDATED });
+        } catch (e) {
+          showToast(e.message || 'Failed to save keys', 'error');
+        }
+        state.pendingAccountsLiveDisclaimer = false;
+        document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
+        setDisclaimerCollapsed(true);
+        syncHeaderTradeEnvironmentDot();
+        updateAccountIndicator();
+        updateTradingModeSwitcher();
+        return;
       }
+
+      const resumeSave = btepResumeSetupSaveAfterDisclaimer;
+      if (resumeSave) {
+        btepDisclaimerBypassForNextSave = true;
+        try {
+          await handleSetupSaveProfile();
+        } finally {
+          btepDisclaimerBypassForNextSave = false;
+        }
+        resetAcceptRiskButtonLabel();
+        state.pendingAccountsLiveDisclaimer = false;
+        document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
+        setDisclaimerCollapsed(true);
+        syncHeaderTradeEnvironmentDot();
+        updateAccountIndicator();
+        updateTradingModeSwitcher();
+        return;
+      }
+
+      showToast('Risk disclaimer accepted. Live trading enabled.', 'success');
+
+      const wasPendingAccountsDisclaimer = state.pendingAccountsLiveDisclaimer;
       state.pendingAccountsLiveDisclaimer = false;
       document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
-      setDisclaimerCollapsed(true);
-      syncHeaderTradeEnvironmentDot();
-      updateAccountIndicator();
-      updateTradingModeSwitcher();
-      return;
-    }
 
-    const resumeSave = btepResumeSetupSaveAfterDisclaimer;
-    if (resumeSave) {
-      btepDisclaimerBypassForNextSave = true;
-      try {
-        await handleSetupSaveProfile();
-      } finally {
-        btepDisclaimerBypassForNextSave = false;
+      await syncSetupFormToTradingIntent('live');
+      state.accountType = 'live';
+
+      const badge = elements.accountIndicator?.querySelector('.account-badge');
+      if (badge) {
+        badge.className = 'account-badge live';
+        badge.textContent = 'LIVE';
       }
-      resetAcceptRiskButtonLabel();
-      state.pendingAccountsLiveDisclaimer = false;
-      document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
+
+      BinanceAPI.configure({ isTestnet: false });
+
+      if (state.isConnected) {
+        WebSocketModule.disconnect();
+        connectWebSocket();
+      }
+
       setDisclaimerCollapsed(true);
       syncHeaderTradeEnvironmentDot();
-      updateAccountIndicator();
-      updateTradingModeSwitcher();
-      return;
-    }
 
-    showToast('Risk disclaimer accepted. Live trading enabled.', 'success');
-
-    const wasPendingAccountsDisclaimer = state.pendingAccountsLiveDisclaimer;
-    state.pendingAccountsLiveDisclaimer = false;
-    document.getElementById('liveDisclaimerSection')?.classList.add('hidden');
-
-    syncSetupFormToTradingIntent('live');
-    state.accountType = 'live';
-
-    const badge = elements.accountIndicator?.querySelector('.account-badge');
-    if (badge) {
-      badge.className = 'account-badge live';
-      badge.textContent = 'LIVE';
-    }
-
-    BinanceAPI.configure({ isTestnet: false });
-
-    if (state.isConnected) {
-      WebSocketModule.disconnect();
-      connectWebSocket();
-    }
-
-    setDisclaimerCollapsed(true);
-    syncHeaderTradeEnvironmentDot();
-
-    if (wasPendingAccountsDisclaimer) {
-      await quickSwitchTradingMode('live');
+      if (wasPendingAccountsDisclaimer) {
+        await quickSwitchTradingMode('live');
+      }
+    } finally {
+      void refreshAccountsLiveDisclaimerSection();
     }
   }
 
@@ -7674,48 +7955,71 @@
     const settings = await StorageModule.getSettings();
     const collapsedHeader = document.getElementById('disclaimerCollapsedHeader');
     const fullContent = document.getElementById('disclaimerFullContent');
-    const finalSection = document.getElementById('disclaimerFinalSection');
-    
-    if (!collapsedHeader || !fullContent) return;
-    
-    // If already accepted, show collapsed view
+
+    if (!collapsedHeader) {
+      void refreshAccountsLiveDisclaimerSection();
+      return;
+    }
+
     if (settings?.disclaimerAccepted) {
       setDisclaimerCollapsed(true);
+    } else {
+      collapsedHeader.classList.add('hidden');
+      document.getElementById('disclaimerFinalSection')?.style.removeProperty('display');
     }
-    
-    // Add click listener to toggle collapsed/expanded
+
     collapsedHeader.addEventListener('click', () => {
-      const isCurrentlyCollapsed = fullContent.classList.contains('hidden');
-      setDisclaimerCollapsed(!isCurrentlyCollapsed);
+      if (fullContent) {
+        const isCurrentlyCollapsed = fullContent.classList.contains('hidden');
+        setDisclaimerCollapsed(!isCurrentlyCollapsed);
+        return;
+      }
+      const readDetails = document.getElementById('acc-live-risk-read');
+      if (readDetails) {
+        readDetails.open = !readDetails.open;
+        const arrow = document.getElementById('disclaimerArrow');
+        if (arrow) arrow.style.transform = readDetails.open ? 'rotate(90deg)' : 'rotate(0deg)';
+      }
     });
+    void refreshAccountsLiveDisclaimerSection();
   }
-  
+
   /**
-   * Set disclaimer collapsed or expanded state
+   * Collapsed header + optional read expansion (accepted only).
+   * Before acceptance: keep the green header hidden and always show the final checklist block.
    */
   function setDisclaimerCollapsed(collapsed) {
     const collapsedHeader = document.getElementById('disclaimerCollapsedHeader');
     const fullContent = document.getElementById('disclaimerFullContent');
+    const readDetails = document.getElementById('acc-live-risk-read');
     const finalSection = document.getElementById('disclaimerFinalSection');
     const arrow = document.getElementById('disclaimerArrow');
-    
-    if (!collapsedHeader || !fullContent) return;
-    
-    if (collapsed) {
-      collapsedHeader.classList.remove('hidden');
-      fullContent.classList.add('hidden');
-      if (arrow) arrow.style.transform = 'rotate(0deg)';
-    } else {
-      // Show both header (with rotated arrow) and content for review
-      collapsedHeader.classList.remove('hidden');
-      fullContent.classList.remove('hidden');
-      if (arrow) arrow.style.transform = 'rotate(90deg)';
-    }
-    
-    // Hide the final accept section if already accepted (it's just for review)
-    StorageModule.getSettings().then(settings => {
-      if (settings?.disclaimerAccepted && finalSection) {
-        finalSection.style.display = 'none'; // Keep hidden even when expanded for review
+
+    if (!collapsedHeader) return;
+
+    void StorageModule.getSettings().then((settings) => {
+      const accepted = !!settings?.disclaimerAccepted;
+
+      if (!accepted) {
+        collapsedHeader.classList.add('hidden');
+        if (fullContent) fullContent.classList.remove('hidden');
+        if (finalSection) finalSection.style.removeProperty('display');
+        if (arrow) arrow.style.transform = 'rotate(0deg)';
+        return;
+      }
+
+      if (collapsed) {
+        collapsedHeader.classList.remove('hidden');
+        if (fullContent) fullContent.classList.add('hidden');
+        else if (readDetails) readDetails.open = false;
+        if (arrow) arrow.style.transform = 'rotate(0deg)';
+        if (finalSection) finalSection.style.display = 'none';
+      } else {
+        collapsedHeader.classList.remove('hidden');
+        if (fullContent) fullContent.classList.remove('hidden');
+        else if (readDetails) readDetails.open = true;
+        if (arrow) arrow.style.transform = 'rotate(90deg)';
+        if (finalSection) finalSection.style.display = 'none';
       }
     });
   }
@@ -7985,13 +8289,7 @@
   function updateConnectionStatus(connected) {
     state.isConnected = connected;
 
-    // Update header status dot
-    const dot = elements.headerStatusDot;
-    if (dot) {
-      dot.classList.toggle('online', connected);
-      dot.classList.toggle('offline', !connected);
-      dot.title = connected ? 'Connected' : 'Disconnected';
-    }
+    // Header dot + mode: single source of truth in syncHeaderTradeEnvironmentDot()
 
     // Keep legacy connectionStatus element in sync if still present
     const statusEl = elements.connectionStatus;
@@ -8336,9 +8634,8 @@
   }
 
   /**
-   * Show toast notification (max 3 visible, auto-removes oldest)
+   * Show toast notification (one at a time; same message+type deduped within TOAST_DEDUPE_MS)
    */
-  const MAX_TOASTS = 5;
   const TOAST_DURATION = 3500; // 3.5 seconds for better readability
 
   // Production-grade SVG icons used as the leading visual on each toast. The
@@ -8365,20 +8662,57 @@
     return `${safeType}|${norm}`;
   }
 
-  /**
-   * @param {boolean} force - pass logExtras.force === true to always show (e.g. critical one-off)
-   * @returns {true} if this toast should be skipped (duplicate)
-   */
-  function shouldSuppressDuplicateToast(text, safeType, force) {
-    if (force) return false;
-    const key = toastMessageDedupeKey(text, safeType);
-    const now = Date.now();
-    if (key === toastDedupeKey && now - toastDedupeAt < TOAST_DEDUPE_MS) {
-      return true;
+  function pruneToastRecentKeys(now) {
+    const cutoff = now - TOAST_DEDUPE_MS * 2;
+    for (const [k, t] of toastRecentByKey) {
+      if (t < cutoff) toastRecentByKey.delete(k);
     }
-    toastDedupeKey = key;
-    toastDedupeAt = now;
-    return false;
+  }
+
+  function clearToastStack() {
+    const container = elements.toastContainer;
+    if (!container) return;
+    while (container.firstChild) {
+      const old = container.firstChild;
+      if (old._btepToastTimer) {
+        clearTimeout(old._btepToastTimer);
+        old._btepToastTimer = null;
+      }
+      old.remove();
+    }
+  }
+
+  /**
+   * If the lone visible toast already shows this message, extend its timer instead of stacking.
+   * @returns {boolean} true if handled (caller should not append a new toast)
+   */
+  function tryRefreshActiveToastIfSameMessage(container, text, safeType, durationMs) {
+    if (container.children.length !== 1) return false;
+    const el = container.firstElementChild;
+    const msgEl = el.querySelector('.toast-message');
+    if (!msgEl || msgEl.textContent !== text) return false;
+
+    el.className = `toast ${safeType}`;
+    el.setAttribute('role', safeType === 'error' ? 'alert' : 'status');
+    el.setAttribute('aria-live', safeType === 'error' ? 'assertive' : 'polite');
+    const typeLabel = safeType.charAt(0).toUpperCase() + safeType.slice(1);
+    el.setAttribute('aria-label', `${typeLabel}: ${text}`);
+    const icon = el.querySelector('.toast-icon');
+    if (icon) icon.innerHTML = TOAST_ICONS[safeType];
+
+    const removeToast = () => {
+      if (!el.isConnected) return;
+      if (el._btepToastTimer) {
+        clearTimeout(el._btepToastTimer);
+        el._btepToastTimer = null;
+      }
+      el.style.animation = 'fadeOut 0.2s ease';
+      setTimeout(() => el.remove(), 200);
+    };
+
+    if (el._btepToastTimer) clearTimeout(el._btepToastTimer);
+    el._btepToastTimer = setTimeout(removeToast, durationMs);
+    return true;
   }
 
   /**
@@ -8496,17 +8830,24 @@
       : TOAST_DURATION;
 
     const force = !!(logExtras && typeof logExtras === 'object' && logExtras.force);
-    if (shouldSuppressDuplicateToast(text, safeType, force)) {
-      return;
+    const key = toastMessageDedupeKey(text, safeType);
+    const now = Date.now();
+
+    if (!force) {
+      pruneToastRecentKeys(now);
+      const last = toastRecentByKey.get(key);
+      if (last != null && now - last < TOAST_DEDUPE_MS) {
+        if (tryRefreshActiveToastIfSameMessage(container, text, safeType, durationMs)) {
+          toastRecentByKey.set(key, now);
+        }
+        return;
+      }
     }
 
-    // Save to logs for later viewing (skipped when duplicate suppressed above)
     saveToLog(text, safeType, resolveActivityAction(logExtras));
+    toastRecentByKey.set(key, now);
 
-    // Remove oldest toasts if at limit
-    while (container.children.length >= MAX_TOASTS) {
-      container.firstChild.remove();
-    }
+    clearToastStack();
 
     const toast = document.createElement('div');
     toast.className = `toast ${safeType}`;
@@ -8538,14 +8879,21 @@
 
     const removeToast = () => {
       if (!toast.isConnected) return;
+      if (toast._btepToastTimer) {
+        clearTimeout(toast._btepToastTimer);
+        toast._btepToastTimer = null;
+      }
       toast.style.animation = 'fadeOut 0.2s ease';
       setTimeout(() => toast.remove(), 200);
     };
 
-    const timer = setTimeout(removeToast, durationMs);
+    toast._btepToastTimer = setTimeout(removeToast, durationMs);
 
     closeBtn.addEventListener('click', () => {
-      clearTimeout(timer);
+      if (toast._btepToastTimer) {
+        clearTimeout(toast._btepToastTimer);
+        toast._btepToastTimer = null;
+      }
       removeToast();
     });
   }

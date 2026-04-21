@@ -105,7 +105,10 @@
         </div>
       </nav>
       <div class="header-actions">
-        <span class="header-status-dot" id="headerStatusDot" title="Disconnected"></span>
+        <div class="header-status-cluster" id="headerStatusCluster" role="status" aria-live="polite" aria-atomic="true" title="">
+          <span class="header-status-dot" id="headerStatusDot" aria-hidden="true"></span>
+          <span class="header-status-mode" id="headerStatusMode"></span>
+        </div>
         <button type="button" class="header-sign-out-btn" id="signOutHeaderBtn" data-btep-sign-out="1" title="Sign out" aria-label="Sign out">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         </button>
@@ -683,18 +686,26 @@
 
         <!-- Accordion IA + UX spec: ACCOUNTS_SETUP_UX in js/popup.js (defaults, plan gates, scroll targets, QA matrix). -->
         <!-- Trading profiles: no default open in HTML — switchTab() opens accordions for empty state or deep-link only. -->
-        <details class="setup-accordion" id="acc-profiles">
+        <details class="setup-accordion" id="acc-profiles" data-accordion-group="accounts-top">
           <summary class="setup-accordion__summary">
             <span class="setup-accordion__summary-main">
               <span class="setup-accordion__title">Trading profiles</span>
-              <span class="setup-accordion__chev" aria-hidden="true"></span>
+              <span class="setup-accordion__summary-actions">
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
             </span>
-            <span class="setup-accordion__lead" id="acc-profiles-lead">Set main on one profile, enable who trades, open logs or tickets.</span>
+            <span class="setup-accordion__lead" id="acc-profiles-lead">Saved on this device. Main account, enable who trades, refresh from server. Paper and Live slot counts match your plan.</span>
           </summary>
           <div class="setup-accordion__panel">
-        <div class="section" id="multiAccountSection">
-          <h3>Trading Profiles</h3>
-          <p class="section-info" id="accountSelectionInfo">Use Set main on one profile. Toggle ON or OFF to enable trading.</p>
+        <div class="section setup-section" id="multiAccountSection">
+          <p class="section-info" id="accountSelectionInfo">One main account drives trades and balances. Each row has a switch so only the profiles you want can trade.</p>
+          <div class="profiles-slot-row">
+            <p class="profiles-slot-strip" id="setupProfileCount" aria-live="polite"></p>
+            <div id="profilesLiveCapCallout" class="profiles-live-cap-callout hidden" role="region" aria-live="polite">
+              <p class="profiles-live-cap-callout__text" id="profilesLiveCapCalloutText"></p>
+              <button type="button" class="btn btn-secondary btn-sm profiles-live-cap-callout__btn" data-btep-jump-setup-plans>Plans in Setup</button>
+            </div>
+          </div>
           
           <!-- Plan & Notifications Row -->
           <div class="plan-notification-row">
@@ -723,11 +734,13 @@
             </div>
           </div>
 
-          <!-- Unified Profiles List -->
-          <div class="profiles-list" id="profilesList">
-            <!-- Populated by JS -->
-            <div class="empty-profiles">
-              <p>No profiles yet. Open <strong>Setup</strong> below, then <strong>API keys &amp; profiles</strong>, to add keys.</p>
+          <div class="profiles-list-block">
+            <p class="profiles-list-label" id="profilesListLabel">Profiles on this device</p>
+            <div class="profiles-list" id="profilesList" aria-labelledby="profilesListLabel">
+              <!-- Populated by JS -->
+              <div class="empty-profiles">
+                <p>No profiles yet. Open <strong>Setup</strong>, then <strong>API keys &amp; profiles</strong>, and add a profile.</p>
+              </div>
             </div>
           </div>
 
@@ -737,15 +750,10 @@
             <button class="btn btn-primary" id="upgradeMultiBtn">Upgrade to Premium - <span id="premiumPriceMulti">$79</span>/mo</button>
           </div>
 
-          <!-- Manage in Dashboard Button -->
-          <div class="dashboard-link-section">
-            <button class="btn btn-secondary btn-full" id="openDashboardBtn" type="button">
-              <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 5 6 3 6 3 20 5 20 5 14"/><path d="M5 9h3.5a3.5 3.5 0 0 1 0 7H5"/><path d="M12 3v18"/><path d="M19 3v2"/><path d="M19 7v2"/><path d="M19 11v2"/><path d="M19 15v2"/><path d="M19 19v2"/></svg></span>
-              Open keys &amp; setup below
-            </button>
-            <button class="btn btn-primary btn-full" id="refreshProfilesBtn" style="margin-top:8px">
+          <div class="profiles-toolbar">
+            <button class="btn btn-primary btn-full" id="refreshProfilesBtn" type="button">
               <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg></span>
-              Refresh Profiles
+              Refresh from server
             </button>
           </div>
         </div>
@@ -755,18 +763,20 @@
         <div class="accounts-copy-section-rule" aria-hidden="true"></div>
 
         <!-- Copy Trading (Premium) — plan-gated via data-feature-gate -->
-        <details class="setup-accordion" id="acc-copy" data-feature-gate="copyTrading">
+        <details class="setup-accordion" id="acc-copy" data-accordion-group="accounts-top" data-feature-gate="copyTrading">
           <summary class="setup-accordion__summary">
             <span class="setup-accordion__summary-main">
               <span class="setup-accordion__title">Copy trading <span class="copy-premium-badge" aria-label="Premium plan">PREMIUM</span></span>
-              <span class="setup-accordion__chev" aria-hidden="true"></span>
+              <span class="setup-accordion__summary-actions">
+                <span class="feature-lock-badge hidden" data-lock-badge aria-hidden="true">Locked</span>
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
             </span>
-            <span class="setup-accordion__lead">Mirror the main account to followers in one tap. Requires Premium.</span>
-            <span class="feature-lock-badge hidden" data-lock-badge aria-hidden="true">Locked</span>
+            <span class="setup-accordion__lead">Mirror the main account to the profiles you pick. Premium only.</span>
           </summary>
           <div class="setup-accordion__panel">
-        <div class="section" id="copyTradingSection">
-          <p class="section-info">Every trade fires simultaneously on all selected accounts. Select multiple accounts above.</p>
+        <div class="section setup-section" id="copyTradingSection">
+          <p class="section-info">Trades run on every account you leave on in Trading profiles. Pick who follows the main account here.</p>
           <div id="copyTradingStatus">
             <!-- Populated by JS -->
           </div>
@@ -774,17 +784,23 @@
           </div>
         </details>
 
-        <!-- Live Trading Disclaimer (accounts tab) -->
-        <details class="setup-accordion" id="acc-disclaimer-live">
+        <!-- Live disclaimer: full checklist only while pending; otherwise one path into Setup (no duplicate long copy). -->
+        <details class="setup-accordion" id="acc-disclaimer-live" data-accordion-group="accounts-top">
           <summary class="setup-accordion__summary">
             <span class="setup-accordion__summary-main">
-              <span class="setup-accordion__title">Disclaimer &amp; live acceptance</span>
-              <span class="setup-accordion__chev" aria-hidden="true"></span>
+              <span class="setup-accordion__title">Live disclaimer &amp; acceptance</span>
+              <span class="setup-accordion__summary-actions">
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
             </span>
-            <span class="setup-accordion__lead">Shown when you enable live on this tab. Read before accepting risk.</span>
+            <span class="setup-accordion__lead">Use when you still need to accept live risk here. Full checklist and save gate stay in Setup under Accept live disclaimer.</span>
           </summary>
           <div class="setup-accordion__panel">
-        <div class="section hidden" id="liveDisclaimerSection">
+        <div id="accountsDisclaimerRedirect" class="accounts-disclaimer-redirect accounts-panel-hint">
+          <p class="section-info">Checklist and Accept control live in Setup under <strong>API keys &amp; profiles</strong>, row <strong>Accept live disclaimer</strong>.</p>
+          <button type="button" class="btn btn-secondary btn-full" data-btep-jump-setup-live-accept>Open live disclaimer in Setup</button>
+        </div>
+        <div class="section setup-section hidden" id="liveDisclaimerSection">
           <div class="disclaimer-box disclaimer-checklist">
             <h4 class="disclaimer-heading"><span class="disclaimer-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>DISCLAIMER</h4>
             <p class="disclaimer-text">I understand that trading cryptocurrency involves substantial risk of loss. I acknowledge that Profie is not liable for any financial losses, failed executions, or market movements. I accept full responsibility for my trading decisions and confirm that I am legally permitted to trade in my jurisdiction.</p>
@@ -826,10 +842,10 @@
       <div class="merged-setup-stack" id="settingsTab">
         <div class="merged-setup-divider" role="separator" aria-labelledby="mergedSetupHeading">
           <h3 class="merged-setup-heading" id="mergedSetupHeading">Setup</h3>
-          <p class="merged-setup-lead">Keys, plan, guides, and help — matches the profiles above.</p>
+          <p class="merged-setup-lead">Keys, billing, guides, and help. Same data as the profiles block above.</p>
         </div>
         <div class="settings-panel">
-        <details class="setup-accordion" id="acc-api-profile">
+        <details class="setup-accordion" id="acc-api-profile" data-accordion-group="setup-stack">
           <summary class="setup-accordion__summary">
             <span class="setup-accordion__summary-main">
               <span class="setup-accordion__title">API keys &amp; profiles</span>
@@ -854,123 +870,6 @@
               <button class="toggle-option" data-value="live" id="liveToggle">
                 Live Trading
               </button>
-            </div>
-          </div>
-
-          <!-- Disclaimer (shown for live trading) -->
-          <div class="disclaimer hidden" id="liveDisclaimer">
-            <div class="disclaimer-box disclaimer-checklist">
-              <!-- Collapsed header (shown when already accepted) -->
-              <div class="disclaimer-header-collapsed hidden" id="disclaimerCollapsedHeader" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 8px; margin-bottom: 12px;">
-                <span class="disclaimer-accepted-label" style="color: #22c55e; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                  Disclaimer Accepted
-                </span>
-                <span id="disclaimerArrow" style="color: var(--text-secondary); display: inline-flex; align-items: center; transition: transform 0.2s ease;" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="9 18 15 12 9 6"/></svg></span>
-              </div>
-              
-              <!-- Full disclaimer content (hidden when collapsed) -->
-              <div id="disclaimerFullContent">
-                <h4 class="disclaimer-heading"><span class="disclaimer-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>DISCLAIMER</h4>
-                <p class="disclaimer-text">I understand that trading cryptocurrency involves substantial risk of loss. I acknowledge that Profie is not liable for any financial losses, failed executions, or market movements. I accept full responsibility for my trading decisions and confirm that I am legally permitted to trade in my jurisdiction.</p>
-                
-                <div class="disclaimer-warning">
-                  <strong><span class="inline-warn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>API Security Warning:</strong> When adding API's, do not share your API's with anyone or your IP Address. Profie is not responsible for who you give your API's to for copy trading. If you suspect someone has your API's that should not, contact Binance customer support on the best course of action.
-                </div>
-                
-                <p class="disclaimer-legal">The definitions below describe how Profie interacts with Binance for informational purposes only and are not legal, financial, or technical advice. They do not replace Binance's official documentation, terms of service, or policies. Binance's features and rules may change; if any discrepancy exists, Binance's official resources govern. For assistance, contact Binance customer support. Use Profie at your own risk. All trades occur in real time; stop-loss and activation values are intended to be as accurate as possible. For further details, consult Binance's official documentation.</p>
-
-                <div class="disclaimer-section">
-                  <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1" ry="1"/><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg></span>API DISCLAIMER</h5>
-                  <ul style="list-style: none; padding: 0; margin: 0;">
-                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-                      <span style="color: #3b82f6; margin-right: 8px;">•</span> Each account can create up to 30 API Keys
-                    </li>
-                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-                      <span style="color: #3b82f6; margin-right: 8px;">•</span> Do not disclose your API Key, Secret Key (HMAC) or Private Key (Ed25519, RSA) to anyone. Treat them like your passwords.
-                    </li>
-                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-                      <span style="color: #3b82f6; margin-right: 8px;">•</span> It is recommended to restrict access to trusted IPs only to increase your account security
-                    </li>
-                    <li style="padding: 6px 0;">
-                      <span style="color: #3b82f6; margin-right: 8px;">•</span> You will not be able to create an API Key if KYC is not completed
-                    </li>
-                  </ul>
-                </div>
-
-                <div class="disclaimer-section">
-                  <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon neutral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>API INSTRUCTIONS</h5>
-                  
-                  <div class="instruction-block">
-                    <strong>Binance Demo (Testnet): Spot</strong>
-                    <ol>
-                      <li>Go to <a href="https://testnet.binance.vision/" target="_blank">testnet.binance.vision</a> → Sign up</li>
-                      <li>Login → API Management → Create API key (name it)</li>
-                      <li>Copy API Key + Secret immediately</li>
-                      <li>Set permissions (Spot/read-write) and optional IP whitelist</li>
-                      <li>Use testnet base URL from docs to call APIs</li>
-                    </ol>
-                  </div>
-
-                  <div class="instruction-block">
-                    <strong>Binance Demo (Testnet): Futures</strong>
-                    <ol>
-                      <li>Go to <a href="https://testnet.binancefuture.com/" target="_blank">testnet.binancefuture.com</a> → Sign up</li>
-                      <li>API Management → Create key → copy Key+Secret</li>
-                      <li>Enable Futures permission, set IP whitelist, use futures testnet endpoints</li>
-                    </ol>
-                  </div>
-
-                  <div class="instruction-block">
-                    <strong>Binance Live (Production)</strong>
-                    <ol>
-                      <li>Go to <a href="https://www.binance.com/" target="_blank">binance.com</a> → register + complete KYC + enable 2FA</li>
-                      <li>Profile → API Management → Create API key. Verify (2FA/email)</li>
-                      <li>Copy Secret once shown. Set permissions (enable trading as needed), avoid enabling withdrawals, whitelist IPs</li>
-                      <li>Use production API base URLs and test small trades</li>
-                    </ol>
-                  </div>
-                </div>
-
-                <div class="disclaimer-section">
-                  <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon good" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>SELECT OPTIONS (When Creating API)</h5>
-                  <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">Make sure to enable these permissions when creating your API key on Binance:</p>
-                  <ul class="api-options-list" style="list-style: none; padding: 0; margin: 0;">
-                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
-                      <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Reading
-                    </li>
-                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
-                      <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Futures
-                    </li>
-                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
-                      <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Spot and Margin Trading
-                    </li>
-                    <li style="padding: 6px 0; color: #f59e0b; display: flex; align-items: center;">
-                      <span class="inline-warn-icon" aria-hidden="true" style="margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> Restrict Access to Trusted IPs Only <em>(Recommended)</em>
-                    </li>
-                  </ul>
-                </div>
-
-
-
-                <div class="disclaimer-final" id="disclaimerFinalSection">
-                  <p class="disclaimer-save-gate-note" id="disclaimerSaveGateNote">
-                    <strong>Live profiles only save after you accept this disclaimer.</strong>
-                    If you close Setup or switch to paper without accepting, your live API keys are not stored.
-                  </p>
-                  <label class="checkbox-label disclaimer-checkbox final-accept">
-                    <input type="checkbox" id="acceptDisclaimer">
-                    <span>I have read, understood, and completed all the above requirements</span>
-                  </label>
-                  <div class="checklist-progress">
-                    <span id="checklistProgress">0</span>/<span id="checklistTotal">1</span> items checked
-                  </div>
-                  <div class="disclaimer-final-actions">
-                    <button class="btn btn-danger" id="acceptRiskBtn" disabled>Accept Risk & Enable Live Trading</button>
-                    <button type="button" class="btn btn-secondary" id="declineLiveSaveBtn">Not now — don&apos;t save live profile</button>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -1003,7 +902,7 @@
               </div>
             </div>
 
-            <p class="form-hint" style="font-size:11px;color:var(--text-secondary);margin:0 0 10px;line-height:1.45">Only add keys for accounts you own or are authorized to trade; the same Binance identity cannot be added twice. <strong>Paper:</strong> use API keys from <a href="https://testnet.binancefuture.com/" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> (futures) or <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> (spot) — not demo.binance.com or live binance.com keys.</p>
+            <p class="form-hint" style="font-size:11px;color:var(--text-secondary);margin:0 0 10px;line-height:1.45">Only add keys for accounts you own or are allowed to trade. Each profile must be a different Binance identity. <strong>Paper:</strong> use keys from <a href="https://testnet.binancefuture.com/" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> (futures) or <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> (spot), not demo.binance.com or live binance.com keys.</p>
 
             <div class="form-group">
               <label>API Key</label>
@@ -1034,20 +933,145 @@
             <div class="profile-error hidden" id="setupProfileError" role="alert" aria-live="assertive"></div>
             <div class="profile-success hidden" id="setupProfileSuccess"></div>
           </div>
+        </div>
+          </div>
+        </details>
 
-          <!-- Saved Profiles Summary -->
-          <div class="saved-profiles-summary">
-            <h4 class="section-subheading">
-              <span class="section-heading-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" ry="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              </span>
-              Saved Profiles <span class="profile-count" id="setupProfileCount">(0 paper · 0 live)</span>
-            </h4>
-            <div class="profiles-mini-list" id="setupProfilesList">
-              <!-- Populated by JS -->
+        <!-- Live risk (read anytime) — standalone row; optional, not tied to Save -->
+        <details class="setup-accordion hidden" id="acc-live-risk-read" data-accordion-group="setup-stack">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">Live risk &amp; API information</span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead">Optional reading: full risk, legal, and API notes. You do not need this row to save a live profile.</span>
+          </summary>
+          <div class="setup-accordion__panel">
+            <div class="disclaimer-box disclaimer-checklist disclaimer-read-panel">
+              <h4 class="disclaimer-heading"><span class="disclaimer-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>DISCLAIMER</h4>
+              <p class="disclaimer-text">I understand that trading cryptocurrency involves substantial risk of loss. I acknowledge that Profie is not liable for any financial losses, failed executions, or market movements. I accept full responsibility for my trading decisions and confirm that I am legally permitted to trade in my jurisdiction.</p>
+
+              <div class="disclaimer-warning">
+                <strong><span class="inline-warn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>API Security Warning:</strong> When adding API's, do not share your API's with anyone or your IP Address. Profie is not responsible for who you give your API's to for copy trading. If you suspect someone has your API's that should not, contact Binance customer support on the best course of action.
+              </div>
+
+              <p class="disclaimer-legal">The definitions below describe how Profie interacts with Binance for informational purposes only and are not legal, financial, or technical advice. They do not replace Binance's official documentation, terms of service, or policies. Binance's features and rules may change; if any discrepancy exists, Binance's official resources govern. For assistance, contact Binance customer support. Use Profie at your own risk. All trades occur in real time; stop-loss and activation values are intended to be as accurate as possible. For further details, consult Binance's official documentation.</p>
+
+              <div class="disclaimer-section">
+                <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1" ry="1"/><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg></span>API DISCLAIMER</h5>
+                <ul style="list-style: none; padding: 0; margin: 0;">
+                  <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                    <span style="color: #3b82f6; margin-right: 8px;">•</span> Each account can create up to 30 API Keys
+                  </li>
+                  <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                    <span style="color: #3b82f6; margin-right: 8px;">•</span> Do not disclose your API Key, Secret Key (HMAC) or Private Key (Ed25519, RSA) to anyone. Treat them like your passwords.
+                  </li>
+                  <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                    <span style="color: #3b82f6; margin-right: 8px;">•</span> It is recommended to restrict access to trusted IPs only to increase your account security
+                  </li>
+                  <li style="padding: 6px 0;">
+                    <span style="color: #3b82f6; margin-right: 8px;">•</span> You will not be able to create an API Key if KYC is not completed
+                  </li>
+                </ul>
+              </div>
+
+              <div class="disclaimer-section">
+                <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon neutral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>API INSTRUCTIONS</h5>
+
+                <div class="instruction-block">
+                  <strong>Binance Demo (Testnet): Spot</strong>
+                  <ol>
+                    <li>Go to <a href="https://testnet.binance.vision/" target="_blank">testnet.binance.vision</a> → Sign up</li>
+                    <li>Login → API Management → Create API key (name it)</li>
+                    <li>Copy API Key + Secret immediately</li>
+                    <li>Set permissions (Spot/read-write) and optional IP whitelist</li>
+                    <li>Use testnet base URL from docs to call APIs</li>
+                  </ol>
+                </div>
+
+                <div class="instruction-block">
+                  <strong>Binance Demo (Testnet): Futures</strong>
+                  <ol>
+                    <li>Go to <a href="https://testnet.binancefuture.com/" target="_blank">testnet.binancefuture.com</a> → Sign up</li>
+                    <li>API Management → Create key → copy Key+Secret</li>
+                    <li>Enable Futures permission, set IP whitelist, use futures testnet endpoints</li>
+                  </ol>
+                </div>
+
+                <div class="instruction-block">
+                  <strong>Binance Live (Production)</strong>
+                  <ol>
+                    <li>Go to <a href="https://www.binance.com/" target="_blank">binance.com</a> → register + complete KYC + enable 2FA</li>
+                    <li>Profile → API Management → Create API key. Verify (2FA/email)</li>
+                    <li>Copy Secret once shown. Set permissions (enable trading as needed), avoid enabling withdrawals, whitelist IPs</li>
+                    <li>Use production API base URLs and test small trades</li>
+                  </ol>
+                </div>
+              </div>
+
+              <div class="disclaimer-section">
+                <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon good" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>SELECT OPTIONS (When Creating API)</h5>
+                <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">Make sure to enable these permissions when creating your API key on Binance:</p>
+                <ul class="api-options-list" style="list-style: none; padding: 0; margin: 0;">
+                  <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
+                    <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Reading
+                  </li>
+                  <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
+                    <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Futures
+                  </li>
+                  <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
+                    <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Spot and Margin Trading
+                  </li>
+                  <li style="padding: 6px 0; color: #f59e0b; display: flex; align-items: center;">
+                    <span class="inline-warn-icon" aria-hidden="true" style="margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> Restrict Access to Trusted IPs Only <em>(Recommended)</em>
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
-        </div>
+        </details>
+
+        <!-- Accept live disclaimer — required on Pro/Premium before Save stores a live profile -->
+        <details class="setup-accordion hidden" id="acc-live-risk-accept" data-accordion-group="setup-stack">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">Accept live disclaimer (required to save)</span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead">Pro and Premium: open this row, tick the checklist, then Accept risk. Save Profile cannot store a live profile until this is complete.</span>
+          </summary>
+          <div class="setup-accordion__panel">
+            <div class="disclaimer" id="liveDisclaimer">
+              <div class="disclaimer-box disclaimer-checklist">
+                <div class="disclaimer-header-collapsed hidden" id="disclaimerCollapsedHeader" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 8px; margin-bottom: 12px;">
+                  <span class="disclaimer-accepted-label" style="color: #22c55e; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    Disclaimer Accepted
+                  </span>
+                  <span id="disclaimerArrow" style="color: var(--text-secondary); display: inline-flex; align-items: center; transition: transform 0.2s ease;" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="9 18 15 12 9 6"/></svg></span>
+                </div>
+
+                <p class="disclaimer-accept-lead">If you have not read the full text yet, open <strong>Live risk &amp; API information</strong> (the row above), then return here to finish.</p>
+
+                <div class="disclaimer-final" id="disclaimerFinalSection">
+                  <p class="disclaimer-save-gate-note" id="disclaimerSaveGateNote">
+                    <strong>Live profiles only save after you accept this disclaimer.</strong>
+                    If you close Setup or switch to paper without accepting, your live API keys are not stored.
+                  </p>
+                  <label class="checkbox-label disclaimer-checkbox final-accept">
+                    <input type="checkbox" id="acceptDisclaimer">
+                    <span>I have read the live risk information and completed this checklist</span>
+                  </label>
+                  <div class="checklist-progress">
+                    <span id="checklistProgress">0</span>/<span id="checklistTotal">1</span> items checked
+                  </div>
+                  <div class="disclaimer-final-actions">
+                    <button class="btn btn-danger" id="acceptRiskBtn" disabled>Accept Risk & Enable Live Trading</button>
+                    <button type="button" class="btn btn-secondary" id="declineLiveSaveBtn">Not now — don&apos;t save live profile</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </details>
 
@@ -1055,7 +1079,7 @@
         <div class="section setup-section" id="subscriptionSection">
           <h3 class="section-heading visually-hidden" id="subscriptionHeading">Subscription &amp; billing</h3>
 
-          <details class="setup-accordion" id="acc-plans">
+          <details class="setup-accordion" id="acc-plans" data-accordion-group="setup-stack">
             <summary class="setup-accordion__summary">
               <span class="setup-accordion__summary-main">
                 <span class="setup-accordion__title">Plans &amp; subscription status</span>
@@ -1105,7 +1129,7 @@
             </div>
           </details>
 
-          <details class="setup-accordion" id="acc-billing">
+          <details class="setup-accordion" id="acc-billing" data-accordion-group="setup-stack">
             <summary class="setup-accordion__summary">
               <span class="setup-accordion__summary-main">
                 <span class="setup-accordion__title">Billing &amp; payment method</span>
@@ -1130,7 +1154,7 @@
 
         <!-- Instructions vs definitions: split accordions (modals unchanged) -->
         <div class="section setup-section instructions-split">
-          <details class="setup-accordion" id="acc-instructions">
+          <details class="setup-accordion" id="acc-instructions" data-accordion-group="setup-stack">
             <summary class="setup-accordion__summary">
               <span class="setup-accordion__summary-main">
                 <span class="setup-accordion__title">Setup instructions</span>
@@ -1171,7 +1195,7 @@
             </div>
           </details>
 
-          <details class="setup-accordion" id="acc-definitions">
+          <details class="setup-accordion" id="acc-definitions" data-accordion-group="setup-stack">
             <summary class="setup-accordion__summary">
               <span class="setup-accordion__summary-main">
                 <span class="setup-accordion__title">Field definitions</span>
@@ -1198,7 +1222,7 @@
           </details>
         </div>
 
-        <details class="setup-accordion" id="acc-help-support">
+        <details class="setup-accordion" id="acc-help-support" data-accordion-group="setup-stack">
           <summary class="setup-accordion__summary">
             <span class="setup-accordion__summary-main">
               <span class="setup-accordion__title">Help, support &amp; account</span>
@@ -1226,6 +1250,7 @@
           </div>
         </details>
 
+        </div>
         <div class="setup-footer-signout" role="navigation" aria-label="Sign out">
           <button type="button" class="btn setup-footer-signout__btn" id="setupFooterSignOutBtn" data-btep-sign-out="1" title="Sign out of Profie on this device">
             <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>

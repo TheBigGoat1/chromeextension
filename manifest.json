@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "minimum_chrome_version": "109",
   "name": "Profie",
   "version": "1.0.0",
   "description": "Profie — Professional trade execution with advanced stop-loss and take-profit features",
