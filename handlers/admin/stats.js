@@ -5,6 +5,7 @@
 const corsMiddleware  = require('../../lib/cors');
 const { authMiddleware, adminMiddleware } = require('../../lib/auth');
 const { db } = require('../../lib/firebase');
+const { resolvePlanIdFromUser } = require('../../lib/plans');
 
 async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -48,7 +49,11 @@ async function handler(req, res) {
     });
 
     const activeSubs = proSubs + premiumSubs;
-    const freeUsers  = totalUsers - activeSubs;
+    /** Users on the effective free tier (not double-counting inactive/cancelled as “paid”). */
+    let freePlanUsers = 0;
+    users.forEach(u => {
+      if (resolvePlanIdFromUser(u) === 'free') freePlanUsers++;
+    });
 
     // Sort recent signups newest first
     recentSignups.sort((a, b) => {
@@ -63,7 +68,7 @@ async function handler(req, res) {
       proSubs,
       premiumSubs,
       cancelledSubs,
-      freeUsers,
+      freeUsers: freePlanUsers,
       newUsers7d,
       recentSignups: recentSignups.slice(0, 10)
     });

@@ -1,7 +1,19 @@
 const corsMiddleware = require('../lib/cors');
-const { getOrCreateCustomer, createCheckoutSession } = require('../lib/stripe');
-const { createUser, getUser, getUserByEmail } = require('../lib/firebase');
+const { getOrCreateCustomer, createCheckoutSession, hostedOrigin } = require('../lib/stripe');
+const { createUser, getUserByEmail } = require('../lib/firebase');
 const { verifyToken } = require('../lib/auth');
+
+/** Chrome extension runtime ID (32 chars, a–p) for ?ext= on return pages. */
+function sanitizeExtensionId(raw) {
+  if (raw == null || typeof raw !== 'string') return '';
+  let s = raw.trim();
+  try {
+    s = decodeURIComponent(s);
+  } catch (_) {
+    return '';
+  }
+  return /^[a-p]{32}$/.test(s) ? s : '';
+}
 
 // Normalise plan aliases coming from different clients
 function normalisePlan(raw) {
@@ -29,7 +41,7 @@ async function handler(req, res) {
       }
     } catch (_) { /* optional auth */ }
 
-    const { email: bodyEmail, plan: rawPlan, userId: bodyUserId, successUrl, cancelUrl } = req.body;
+    const { email: bodyEmail, plan: rawPlan, userId: bodyUserId } = req.body;
     const email = bodyEmail || authEmail;
     const plan = normalisePlan(rawPlan);
     const requestedUserId = bodyUserId || authUserId;
@@ -55,10 +67,16 @@ async function handler(req, res) {
     // Get or create Stripe customer
     const customer = await getOrCreateCustomer(email, user.id);
 
-    // Create checkout session (forward optional URL overrides)
+    // Return URLs are ALWAYS built here (never trust client body). That way Stripe
+    // cannot be pointed at admin-login or arbitrary pages by a stale extension or proxy.
+    const extId = sanitizeExtensionId(req.body.extensionId || req.body.ext);
+    const origin = hostedOrigin();
+    const successUrl = `${origin}/api/checkout-success-page?session_id={CHECKOUT_SESSION_ID}${extId ? `&ext=${encodeURIComponent(extId)}` : ''}`;
+    const cancelUrl = `${origin}/checkout-cancelled.html${extId ? `?ext=${encodeURIComponent(extId)}` : ''}`;
+
     const session = await createCheckoutSession(customer.id, plan, user.id, {
-      successUrl: successUrl || undefined,
-      cancelUrl: cancelUrl || undefined
+      successUrl,
+      cancelUrl
     });
 
     res.status(200).json({

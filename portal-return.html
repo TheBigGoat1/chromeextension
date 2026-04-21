@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscription updated — Profie</title>
+  <style>
+    :root {
+      --bg: #0b0e11;
+      --card: #12161c;
+      --card-border: #1f2631;
+      --text: #eaecef;
+      --muted: #8892a0;
+      --accent: #0ecb81;
+      --accent-soft: rgba(14, 203, 129, 0.12);
+      --yellow: #f0b90b;
+      --danger: #f6465d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(14, 203, 129, 0.08), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 24px; line-height: 1.5;
+    }
+    .card {
+      width: 100%; max-width: 460px;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: 16px; padding: 36px 30px 30px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.40); text-align: center;
+    }
+    .check-wrap {
+      width: 76px; height: 76px; margin: 0 auto 20px;
+      border-radius: 50%; background: var(--accent-soft);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .check { width: 42px; height: 42px; }
+    .check svg { width: 100%; height: 100%; }
+    .check path {
+      fill: none; stroke: var(--accent);
+      stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round;
+      stroke-dasharray: 48; stroke-dashoffset: 48;
+      animation: draw 0.6s ease-out 0.15s forwards;
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.01em; }
+    .subtitle { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+
+    .sync-row {
+      display: inline-flex; align-items: center; gap: 8px;
+      color: var(--muted); font-size: 12.5px; margin-bottom: 22px;
+      padding: 8px 14px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.02); border: 1px solid var(--card-border);
+    }
+    .sync-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); transition: background 0.3s;
+    }
+    .sync-dot.syncing { background: var(--yellow); animation: pulse 1.2s ease-in-out infinite; }
+    .sync-dot.synced  { background: var(--accent); box-shadow: 0 0 8px rgba(14, 203, 129, 0.6); }
+    .sync-dot.failed  { background: var(--danger); }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+
+    .primary-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 13px 28px; background: linear-gradient(180deg, var(--accent), #0bb574);
+      color: #0b1d14; font-weight: 700; font-size: 14px;
+      border: none; border-radius: 10px; cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+      box-shadow: 0 8px 20px rgba(14, 203, 129, 0.25); width: 100%;
+    }
+    .primary-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .primary-btn svg { width: 16px; height: 16px; }
+    .hint { margin-top: 14px; color: var(--muted); font-size: 12px; }
+
+    .spinner {
+      width: 38px; height: 38px;
+      border: 3px solid rgba(240, 185, 11, 0.18);
+      border-top-color: var(--yellow);
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="state-loading" style="display:flex; flex-direction:column; align-items:center;">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1 style="font-size:19px;">Syncing your subscription…</h1>
+      <p class="subtitle" style="margin-bottom:0;">We're pulling the latest from Stripe.</p>
+    </div>
+
+    <div id="state-done" style="display:none;">
+      <div class="check-wrap">
+        <div class="check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>
+        </div>
+      </div>
+      <h1 id="doneTitle">Subscription updated</h1>
+      <p class="subtitle" id="doneSubtitle">Your plan has been updated. The extension is already synced.</p>
+
+      <div class="sync-row">
+        <span class="sync-dot syncing" id="syncDot"></span>
+        <span id="syncText">Syncing with your extension…</span>
+      </div>
+
+      <button class="primary-btn" id="returnBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5"/>
+          <path d="M12 19l-7-7 7-7"/>
+        </svg>
+        Return to Profie
+      </button>
+      <p class="hint" id="returnHint">Click the button above to close this tab and head back to the extension.</p>
+      <p class="hint" id="webDashHint" style="display:none;margin-top:8px"><a href="/help.html?from=portal-return" style="color:var(--accent);text-decoration:none;font-weight:600">Open help center</a> for setup &amp; billing notes (optional).</p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const PROD_EXTENSION_ID = '';
+      const params = new URLSearchParams(window.location.search);
+      const extIdParam = params.get('ext');
+      const candidateExtIds = Array.from(new Set([extIdParam, PROD_EXTENSION_ID].filter(Boolean)));
+
+      const els = {
+        loading: document.getElementById('state-loading'),
+        done: document.getElementById('state-done'),
+        title: document.getElementById('doneTitle'),
+        subtitle: document.getElementById('doneSubtitle'),
+        syncDot: document.getElementById('syncDot'),
+        syncText: document.getElementById('syncText'),
+        returnBtn: document.getElementById('returnBtn'),
+        returnHint: document.getElementById('returnHint')
+      };
+
+      els.returnBtn.addEventListener('click', closeAndReturn);
+
+      // Always show the done state fairly quickly — we're not confirming a
+      // payment here, we're just notifying the extension to re-verify.
+      notify().then((result) => {
+        els.loading.style.display = 'none';
+        els.done.style.display = 'block';
+        const dashHint = document.getElementById('webDashHint');
+        if (dashHint && !extIdParam) dashHint.style.display = 'block';
+
+        const plan = result.snapshot?.plan;
+        const isPaid = plan && plan !== 'free';
+        if (!isPaid) {
+          els.title.textContent = 'Subscription cancelled';
+          els.subtitle.textContent = 'Your plan has been set back to free. Paper trading is still fully available in the extension.';
+        } else {
+          const label = plan[0].toUpperCase() + plan.slice(1);
+          els.title.textContent = `You're now on ${label}`;
+          els.subtitle.textContent = `Your plan has been updated to ${label}. The extension is already synced.`;
+        }
+        setSyncState(result.delivered ? 'synced' : 'failed');
+      }).catch(() => {
+        els.loading.style.display = 'none';
+        els.done.style.display = 'block';
+        setSyncState('failed');
+      });
+
+      async function notify() {
+        if (!chrome?.runtime?.sendMessage || candidateExtIds.length === 0) {
+          return { delivered: false };
+        }
+        const payload = { type: 'subscription-changed' };
+        for (let attempt = 1; attempt <= 6; attempt++) {
+          const results = await Promise.allSettled(
+            candidateExtIds.map((id) => sendExternalMessage(id, payload))
+          );
+          const ok = results
+            .map((r) => (r.status === 'fulfilled' ? r.value : null))
+            .find((v) => v && v.ok);
+          if (ok) return { delivered: true, snapshot: ok.snapshot || null };
+          if (attempt < 6) await sleep(2500);
+        }
+        return { delivered: false };
+      }
+
+      function sendExternalMessage(extensionId, payload) {
+        return new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage(extensionId, payload, (response) => {
+              const err = chrome.runtime.lastError;
+              if (err) return resolve({ ok: false, error: err.message });
+              resolve(response || { ok: true });
+            });
+          } catch (e) { resolve({ ok: false, error: e.message }); }
+        });
+      }
+
+      function setSyncState(state) {
+        els.syncDot.classList.remove('syncing', 'synced', 'failed');
+        els.syncDot.classList.add(state);
+        if (state === 'synced') {
+          els.syncText.textContent = 'Extension synced — your new plan is live.';
+        } else if (state === 'failed') {
+          els.syncText.textContent = 'Open the extension to finish syncing.';
+          els.returnHint.textContent = 'Click the button above, then click the Profie icon in your Chrome toolbar.';
+        }
+      }
+
+      function closeAndReturn() {
+        try { window.close(); } catch (_) {}
+        setTimeout(() => {
+          if (!document.hidden && document.visibilityState === 'visible') {
+            els.returnHint.innerHTML = 'Close this tab manually, then click the <strong>Profie</strong> icon in your Chrome toolbar — your plan is already updated.';
+            els.returnBtn.disabled = true;
+            els.returnBtn.style.opacity = '0.7';
+          }
+        }, 250);
+      }
+
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+    })();
+  </script>
+</body>
+</html>

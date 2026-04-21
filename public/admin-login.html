@@ -14,18 +14,19 @@
 <h2 style="font-size:1.1rem;margin:0">Admin Login</h2>
 <p class="text-sm text-muted">Profie Administration</p>
 </div>
-<div class="form-group"><label class="form-label">Email</label><input type="email" class="form-control" id="email" placeholder="admin@example.com" autofocus/></div>
+<div class="alert alert-info" style="display:block;margin-bottom:14px;font-size:11px;line-height:1.45;text-align:left"><strong>Operators only.</strong> This login is for the Profie <em>platform admin</em> dashboard — not for managing your own API keys or Stripe subscription. Traders: use the <strong>Chrome extension</strong> for keys and billing. After Stripe Customer Portal, close that tab and click <strong>Return to Profie</strong> on the green page, then open the extension — you do not need this page.</div>
+<div class="form-group"><label class="form-label">Admin email</label><input type="email" class="form-control" id="email" placeholder="admin@example.com" autofocus/></div>
 <div class="form-group"><label class="form-label">Password</label><input type="password" class="form-control" id="password" placeholder="••••••••"/></div>
 <div id="loginAlert" class="alert" style="display:none"></div>
 <button class="btn btn-primary" style="width:100%;margin-top:6px" onclick="doAdminLogin()" id="loginBtn">Sign In as Admin</button>
-<div style="text-align:center;margin-top:12px"><a href="/login.html" class="text-sm" style="color:var(--primary)">User login</a></div>
+<div style="text-align:center;margin-top:14px;display:flex;flex-direction:column;gap:8px"><a href="/login.html" class="text-sm" style="color:var(--primary)">Trader sign in</a><a href="/help.html?from=after-stripe" class="text-sm text-muted">Help — billing &amp; extension</a></div>
 </div>
 <div class="toast-container" id="toastContainer"></div>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="/js/auth.js"></script>
 <script>
-(async()=>{try{await initFirebase();const u=firebase.auth().currentUser;if(u){const t=await u.getIdTokenResult(true);if(t.claims.admin)window.location.href='/admin.html'}}catch(e){}})();
+(async()=>{try{await initFirebase();const u=firebase.auth().currentUser;if(u){const t=await u.getIdTokenResult(true);if(t.claims.admin){window.location.replace('/admin.html');return}await firebase.auth().signOut()}}catch(e){}})();
 async function doAdminLogin(){const btn=document.getElementById('loginBtn');btn.disabled=true;btn.textContent='Signing in…';const al=document.getElementById('loginAlert');al.style.display='none';try{await initFirebase();const cred=await firebase.auth().signInWithEmailAndPassword(document.getElementById('email').value.trim(),document.getElementById('password').value);const t=await cred.user.getIdTokenResult(true);if(!t.claims.admin){al.textContent='This account does not have admin access.';al.className='alert alert-danger';al.style.display='block';await firebase.auth().signOut();btn.disabled=false;btn.textContent='Sign In as Admin';return}
 try{await apiCall('POST','/sync-login',{email:cred.user.email})}catch(_){}
 window.location.href='/admin.html'}catch(e){al.textContent=firebaseAuthError(e.code);al.className='alert alert-danger';al.style.display='block';btn.disabled=false;btn.textContent='Sign In as Admin'}}

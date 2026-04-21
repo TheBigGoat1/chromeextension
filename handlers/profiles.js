@@ -2,9 +2,17 @@ const corsMiddleware = require('../lib/cors');
 const { authMiddleware } = require('../lib/auth');
 const { getUser, db } = require('../lib/firebase');
 const { encrypt, decrypt, maskApiKey } = require('../lib/encryption');
+const {
+  resolvePlanIdFromUser,
+  getPlanRulesForUser,
+  getMaxLiveAccountsForUser,
+  getMaxPaperAccountsForUser,
+  getMaxTotalAccountsForUser
+} = require('../lib/plans');
 const admin = require('firebase-admin');
 
-const MAX_PROFILES = 5;
+// Legacy overall cap — kept as a safety ceiling; per-plan caps are authoritative.
+const HARD_MAX_PROFILES = 10;
 
 /**
  * /api/profiles
@@ -91,12 +99,19 @@ async function handlePost(req, res, uid) {
       return res.status(400).json({ error: 'Invalid profile type' });
     }
 
+    // Load user + resolve effective plan once for all gating below.
+    const user = await getUser(uid);
+    const planId = resolvePlanIdFromUser(user);
+    const planRules = getPlanRulesForUser(user);
+
     // Check live account permission
     if (type === 'live') {
-      const user = await getUser(uid);
-      const status = user?.subscription?.status;
-      if (!user || !['active', 'trialing'].includes(status)) {
-        return res.status(403).json({ error: 'Live trading requires an active subscription' });
+      if (!planRules.features.liveTrading) {
+        return res.status(403).json({
+          error: 'Live trading requires a Pro or Premium subscription',
+          plan: planId,
+          upgradeRequired: true
+        });
       }
     }
 
@@ -138,35 +153,87 @@ async function handlePost(req, res, uid) {
     }
 
     if (id) {
-      // Update existing
+      // Update existing — when changing type (e.g. testnet → live), re-check caps.
       const docRef = profilesRef.doc(id);
       const doc = await docRef.get();
-      
+
       if (!doc.exists) {
         return res.status(404).json({ error: 'Profile not found' });
       }
 
+      const prevType = doc.data()?.type;
+      if (prevType !== type) {
+        // Enforce per-plan caps excluding this profile (we're replacing its type).
+        const allSnap = await profilesRef.get();
+        let liveCount = 0;
+        let paperCount = 0;
+        allSnap.docs.forEach(d => {
+          if (d.id === id) return;
+          if (d.data()?.type === 'live') liveCount++;
+          else paperCount++;
+        });
+        if (type === 'live' && liveCount + 1 > planRules.maxLiveAccounts) {
+          return res.status(403).json({
+            error: `Your ${planRules.name} plan allows up to ${planRules.maxLiveAccounts} live account(s). Upgrade to add more.`,
+            plan: planId,
+            upgradeRequired: true
+          });
+        }
+        if (type === 'testnet' && paperCount + 1 > planRules.maxPaperAccounts) {
+          return res.status(400).json({
+            error: `Your ${planRules.name} plan allows up to ${planRules.maxPaperAccounts} paper account(s).`,
+            plan: planId
+          });
+        }
+      }
+
       await docRef.update(profileData);
 
-      return res.status(200).json({ 
-        message: 'Profile updated', 
+      return res.status(200).json({
+        message: 'Profile updated',
         profile: { id, name: name.trim(), type, hasApiKey: !!apiKey, hasSecretKey: !!secretKey, binanceUid: binanceUid || null },
         profileId: id
       });
     } else {
-      // Create new - check limit
+      // Create new — enforce per-plan caps.
       const countSnapshot = await profilesRef.get();
-      if (countSnapshot.size >= MAX_PROFILES) {
-        return res.status(400).json({ error: `Maximum ${MAX_PROFILES} profiles allowed` });
+
+      // Hard ceiling (defense in depth).
+      if (countSnapshot.size >= HARD_MAX_PROFILES) {
+        return res.status(400).json({ error: `Maximum ${HARD_MAX_PROFILES} profiles allowed` });
+      }
+
+      // Per-plan caps
+      let liveCount = 0;
+      let paperCount = 0;
+      countSnapshot.docs.forEach(d => {
+        if (d.data()?.type === 'live') liveCount++;
+        else paperCount++;
+      });
+
+      if (type === 'live' && liveCount + 1 > planRules.maxLiveAccounts) {
+        return res.status(403).json({
+          error: planRules.maxLiveAccounts === 0
+            ? 'Live trading requires a Pro or Premium subscription'
+            : `Your ${planRules.name} plan allows up to ${planRules.maxLiveAccounts} live account(s). Upgrade to add more.`,
+          plan: planId,
+          upgradeRequired: true
+        });
+      }
+      if (type === 'testnet' && paperCount + 1 > planRules.maxPaperAccounts) {
+        return res.status(400).json({
+          error: `Your ${planRules.name} plan allows up to ${planRules.maxPaperAccounts} paper account(s).`,
+          plan: planId
+        });
       }
 
       // Add creation timestamp
       profileData.createdAt = admin.firestore.FieldValue.serverTimestamp();
-      
+
       const newRef = await profilesRef.add(profileData);
 
-      return res.status(201).json({ 
-        message: 'Profile created', 
+      return res.status(201).json({
+        message: 'Profile created',
         profile: { id: newRef.id, name: name.trim(), type, enabled: true, hasApiKey: !!apiKey, hasSecretKey: !!secretKey, binanceUid: binanceUid || null },
         profileId: newRef.id
       });

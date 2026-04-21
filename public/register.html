@@ -40,7 +40,7 @@ const cred=await firebase.auth().createUserWithEmailAndPassword(email,pw);
 if(name)await cred.user.updateProfile({displayName:name});
 // Register with backend
 try{await apiCall('POST','/register',{email,displayName:name})}catch(_){}
-window.location.href='/dashboard.html'}catch(e){al.textContent=firebaseAuthError(e.code);al.className='alert alert-danger';al.style.display='block';btn.disabled=false;btn.textContent='Create Account'}}
+window.location.href='/help.html?from=web-register'}catch(e){al.textContent=firebaseAuthError(e.code);al.className='alert alert-danger';al.style.display='block';btn.disabled=false;btn.textContent='Create Account'}}
 document.getElementById('confirmPassword').addEventListener('keydown',e=>{if(e.key==='Enter')doRegister()});
 </script>
 </body>

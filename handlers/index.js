@@ -10,6 +10,7 @@ async function handler(req, res) {
       'POST /api/create-portal-session',
       'POST /api/verify-subscription',
       'GET  /api/payment-success',
+      'GET  /api/checkout-success-page',
       'POST /api/cancel-subscription',
       'POST /api/webhooks/stripe'
     ]

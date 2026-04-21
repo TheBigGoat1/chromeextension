@@ -10,6 +10,18 @@ const { authMiddleware } = require('../lib/auth');
 const { db, logSubscriptionEvent } = require('../lib/firebase');
 const stripe = require('../lib/stripe');
 
+/** Chrome Web Store / extension runtime IDs (32 chars, a–p). */
+function sanitizeExtensionId(raw) {
+  if (raw == null || typeof raw !== 'string') return '';
+  let s = raw.trim();
+  try {
+    s = decodeURIComponent(s);
+  } catch (_) {
+    return '';
+  }
+  return /^[a-p]{32}$/.test(s) ? s : '';
+}
+
 async function handler(req, res) {
   switch (req.method) {
     case 'GET':
@@ -165,8 +177,15 @@ async function handleGet(req, res) {
 
 // POST - Handle billing actions
 async function handlePost(req, res) {
-  const { action, planId, reason } = req.body || {};
+  const { action, planId, reason, extensionId } = req.body || {};
   const userId = req.user.uid;
+  const extId = sanitizeExtensionId(extensionId);
+  const successExtSuffix = extId ? `&ext=${encodeURIComponent(extId)}` : '';
+  /** Site origin only (path on APP_URL is ignored — avoids admin-login.html/... success URLs). */
+  const appBase = stripe.hostedOrigin();
+  const portalReturn = extId
+    ? `${appBase}/portal-return.html?ext=${encodeURIComponent(extId)}`
+    : `${appBase}/portal-return.html`;
 
   try {
     // Get user data
@@ -185,13 +204,15 @@ async function handlePost(req, res) {
           return res.status(400).json({ error: 'Plan ID is required' });
         }
 
-        const session = await stripe.createCheckoutSession(
-          userData.email,
-          planId,
-          `${process.env.APP_URL || 'http://localhost:3000'}/payment-success?session_id={CHECKOUT_SESSION_ID}`,
-          `${process.env.APP_URL || 'http://localhost:3000'}/dashboard`,
-          userId
-        );
+        const customer = await stripe.getOrCreateCustomer(userData.email, userId);
+        const planKey = String(planId).toLowerCase().replace(/_monthly$/i, '');
+        const plan = planKey === 'premium' ? 'premium' : 'pro';
+        const session = await stripe.createCheckoutSession(customer.id, plan, userId, {
+          successUrl: `${appBase}/api/checkout-success-page?session_id={CHECKOUT_SESSION_ID}${successExtSuffix}`,
+          cancelUrl: extId
+            ? `${appBase}/checkout-cancelled.html?ext=${encodeURIComponent(extId)}`
+            : `${appBase}/checkout-cancelled.html`
+        });
 
         await logSubscriptionEvent(userId, {
           type: 'checkout_initiated',
@@ -213,7 +234,7 @@ async function handlePost(req, res) {
 
         const portalSession = await stripe.createPortalSession(
           subscription.stripeCustomerId,
-          `${process.env.APP_URL || 'http://localhost:3000'}/dashboard`
+          portalReturn
         );
 
         return res.status(200).json({
@@ -279,7 +300,7 @@ async function handlePost(req, res) {
 
         const portalSession = await stripe.createPortalSession(
           subscription.stripeCustomerId,
-          `${process.env.APP_URL || 'http://localhost:3000'}/dashboard`
+          portalReturn
         );
 
         await logSubscriptionEvent(userId, {

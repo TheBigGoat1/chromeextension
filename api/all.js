@@ -12,17 +12,21 @@ const createPortalSession = require('../handlers/create-portal-session');
 const verifySubscription = require('../handlers/verify-subscription');
 const cancelSubscription = require('../handlers/cancel-subscription');
 const paymentSuccess = require('../handlers/payment-success');
+const checkoutSuccessPage = require('../handlers/checkout-success-page');
 const profiles = require('../handlers/profiles');
 const register = require('../handlers/register');
 const syncLogin = require('../handlers/sync-login');
+const extensionWebSession = require('../handlers/extension-web-session');
 const testConnection = require('../handlers/test-connection');
 const stripeWebhook = require('../handlers/webhooks/stripe');
 const feedback = require('../handlers/feedback');
 const myTrades = require('../handlers/my-trades');
 const binanceHistory = require('../handlers/binance-history');
 const billing = require('../handlers/billing');
+const publicPricing = require('../handlers/pricing');
 const saveTrade = require('../handlers/save-trade');
 const syncHistory = require('../handlers/sync-history');
+const saveSettings = require('../handlers/save-settings');
 
 // Admin handlers
 const clearExpired = require('../handlers/admin/clear-expired');
@@ -76,12 +80,16 @@ async function handler(req, res) {
         return cancelSubscription(req, res);
       case 'payment-success':
         return paymentSuccess(req, res);
+      case 'checkout-success-page':
+        return checkoutSuccessPage(req, res);
       case 'profiles':
         return profiles(req, res);
       case 'register':
         return register(req, res);
       case 'sync-login':
         return syncLogin(req, res);
+      case 'extension-web-session':
+        return extensionWebSession(req, res);
       case 'test-connection':
         return testConnection(req, res);
       case 'webhooks/stripe':
@@ -96,8 +104,12 @@ async function handler(req, res) {
         return saveTrade(req, res);
       case 'sync-history':
         return syncHistory(req, res);
+      case 'save-settings':
+        return saveSettings(req, res);
       case 'billing':
         return billing(req, res);
+      case 'pricing':
+        return publicPricing(req, res);
       // Admin routes
       case 'admin/clear-expired':
         return clearExpired(req, res);
@@ -151,6 +163,7 @@ async function handler(req, res) {
             'POST /api/verify-subscription',
             'POST /api/cancel-subscription',
             'GET  /api/payment-success',
+            'GET  /api/checkout-success-page',
             'POST /api/webhooks/stripe',
             'GET  /api/profiles',
             'POST /api/register',

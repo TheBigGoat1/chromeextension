@@ -6,9 +6,11 @@ const {
   cancelSubscription,
   pauseSubscription,
   logSubscriptionEvent,
-  getUserById
+  getUserById,
+  enforceLiveProfileCap
 } = require('../../lib/firebase');
 const { notifyPaymentFailed, notifySubscriptionCancelled } = require('../../lib/email');
+const { PLAN_RULES } = require('../../lib/plans');
 
 // Disable body parsing for webhook (need raw body for signature verification)
 const config = {
@@ -135,23 +137,53 @@ async function handleSubscriptionCreated(subscription) {
 
 async function handleSubscriptionUpdated(subscription) {
   console.log('Subscription updated:', subscription.id);
-  
+
   const user = await getUserByStripeCustomerId(subscription.customer);
   if (!user) return;
 
+  const previousPlan = user.subscription?.plan || 'free';
+  const newPlan = subscription.metadata?.plan || previousPlan || 'pro';
+  const isActive = ['active', 'trialing'].includes(subscription.status);
+
   await updateUserSubscription(user.id, {
     status: subscription.status,
-    plan: subscription.metadata?.plan || user.subscription?.plan || 'pro',
+    plan: newPlan,
     stripeCustomerId: subscription.customer,
     stripeSubscriptionId: subscription.id,
     currentPeriodEnd: new Date(subscription.current_period_end * 1000).toISOString(),
     cancelAtPeriodEnd: subscription.cancel_at_period_end
   });
 
+  // Downgrade overflow handling: if the plan actually changed to one with
+  // fewer live accounts, disable excess live profiles (don't delete them).
+  try {
+    const newRules = PLAN_RULES[isActive ? newPlan : 'free'] || PLAN_RULES.free;
+    const prevRules = PLAN_RULES[previousPlan] || PLAN_RULES.free;
+    if (newRules.maxLiveAccounts < prevRules.maxLiveAccounts) {
+      const disabled = await enforceLiveProfileCap(user.id, newRules.maxLiveAccounts);
+      if (disabled > 0) {
+        await logSubscriptionEvent(user.id, {
+          type: 'profiles_auto_disabled_on_downgrade',
+          data: {
+            previousPlan,
+            newPlan,
+            newMaxLiveAccounts: newRules.maxLiveAccounts,
+            disabledCount: disabled
+          }
+        });
+        console.log(`Auto-disabled ${disabled} live profile(s) for user ${user.id} after downgrade ${previousPlan} → ${newPlan}`);
+      }
+    }
+  } catch (overflowErr) {
+    console.error('Failed to enforce live profile cap:', overflowErr.message);
+  }
+
   await logSubscriptionEvent(user.id, {
     type: 'subscription_updated',
-    data: { 
+    data: {
       status: subscription.status,
+      previousPlan,
+      newPlan,
       cancelAtPeriodEnd: subscription.cancel_at_period_end
     }
   });
@@ -159,11 +191,21 @@ async function handleSubscriptionUpdated(subscription) {
 
 async function handleSubscriptionDeleted(subscription) {
   console.log('Subscription deleted:', subscription.id);
-  
+
   const user = await getUserByStripeCustomerId(subscription.customer);
   if (!user) return;
 
   await cancelSubscription(user.id);
+
+  // Subscription ended → user drops to Free (0 live accounts). Disable any live profiles.
+  try {
+    const disabled = await enforceLiveProfileCap(user.id, PLAN_RULES.free.maxLiveAccounts);
+    if (disabled > 0) {
+      console.log(`Auto-disabled ${disabled} live profile(s) for user ${user.id} after cancellation`);
+    }
+  } catch (overflowErr) {
+    console.error('Failed to enforce live profile cap on cancel:', overflowErr.message);
+  }
   
   // Send subscription cancelled/downgraded email notification
   try {

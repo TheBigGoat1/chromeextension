@@ -20,7 +20,7 @@
 <script src="/js/auth.js"></script>
 <script>
 (async()=>{try{await initFirebase();firebase.auth().onAuthStateChanged(async u=>{if(!u){window.location.href='/login.html';return}
-try{const t=await u.getIdTokenResult(true);window.location.href=t.claims.admin?'/admin.html':'/dashboard.html'}catch(_){window.location.href='/dashboard.html'}})}catch(e){window.location.href='/login.html'}})();
+try{const t=await u.getIdTokenResult(true);window.location.href=t.claims.admin?'/admin.html':'/help.html?from=home'}catch(_){window.location.href='/help.html?from=home'}})}catch(e){window.location.href='/login.html'}})();
 </script>
 </body>
 </html>

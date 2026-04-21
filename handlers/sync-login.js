@@ -47,7 +47,8 @@ async function handler(req, res) {
       settings: user.settings || {
         maxLiveAccounts: 0,
         demoMode: true
-      }
+      },
+      copyAllocations: user.copyAllocations || {}
     });
 
   } catch (error) {

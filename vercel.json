@@ -6,8 +6,11 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/all" },
     { "source": "/", "destination": "/public/index.html" },
-    { "source": "/(login|register|dashboard|admin|admin-login|help).html", "destination": "/public/$1.html" },
-    { "source": "/(css|js)/(.*)", "destination": "/public/$1/$2" }
+    { "source": "/(login|register|dashboard|admin|admin-login|help|auth-bridge).html", "destination": "/public/$1.html" },
+    { "source": "/(css|js)/(.*)", "destination": "/public/$1/$2" },
+    { "source": "/payment-success.html", "destination": "/payment-success.html" },
+    { "source": "/portal-return.html", "destination": "/portal-return.html" },
+    { "source": "/checkout-cancelled.html", "destination": "/checkout-cancelled.html" }
   ],
   "headers": [
     {

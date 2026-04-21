@@ -416,7 +416,8 @@ tbody td{padding:10px 14px;color:var(--text-primary);vertical-align:middle}
 .billing-renewal-info .value{font-size:.9rem;font-weight:600;color:var(--text-primary)}
 .billing-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .billing-plans-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:16px}
-.billing-plan-option{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:all var(--transition)}
+.billing-plan-option{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;cursor:pointer;transition:all var(--transition);display:flex;flex-direction:column}
+.billing-plan-option .btn{margin-top:auto}
 .billing-plan-option:hover{border-color:var(--primary)}
 .billing-plan-option.current{border-color:var(--success);background:var(--success-bg)}
 .billing-plan-option .plan-name{font-weight:600;font-size:.95rem;color:var(--text-primary)}

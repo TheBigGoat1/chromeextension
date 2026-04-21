@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Signing in…</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:var(--bg-base,#0f1419);color:var(--text-primary,#e6edf3);font-family:Inter,system-ui,sans-serif">
+  <p id="authBridgeMsg" style="max-width:28rem;padding:1rem;text-align:center">Completing sign-in from the extension…</p>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="/js/auth.js"></script>
+  <script>
+    (async function () {
+      const msg = document.getElementById('authBridgeMsg');
+      const params = new URLSearchParams(window.location.search);
+      const destParam = params.get('dest');
+      const defaultDest = '/help.html?from=extension';
+      const rawHash = (window.location.hash || '').replace(/^#/, '');
+      if (!rawHash) {
+        window.location.replace('/login.html?next=' + encodeURIComponent(destParam || defaultDest));
+        return;
+      }
+      const token = decodeURIComponent(rawHash);
+      history.replaceState(null, '', window.location.pathname + (window.location.search || ''));
+      try {
+        await initFirebase();
+        const cred = await firebase.auth().signInWithCustomToken(token);
+        try {
+          await apiCall('POST', '/sync-login', { email: cred.user.email });
+        } catch (_) {}
+        const tr = await cred.user.getIdTokenResult(true);
+        let next = destParam;
+        if (!next) {
+          next = tr.claims && tr.claims.admin ? '/admin.html' : defaultDest;
+        }
+        if (!next.startsWith('/')) next = '/' + next;
+        window.location.replace(next);
+      } catch (e) {
+        console.error('auth-bridge:', e);
+        if (msg) {
+          msg.textContent = 'Could not reuse your extension login. Redirecting to sign in…';
+        }
+        setTimeout(function () {
+          window.location.href = '/login.html?next=' + encodeURIComponent(destParam || defaultDest);
+        }, 2000);
+      }
+    })();
+  </script>
+</body>
+</html>

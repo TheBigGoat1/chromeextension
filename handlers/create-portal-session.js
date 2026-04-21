@@ -1,5 +1,5 @@
 const corsMiddleware = require('../lib/cors');
-const { createPortalSession } = require('../lib/stripe');
+const { createPortalSession, defaultPortalReturnUrl } = require('../lib/stripe');
 const { getUser } = require('../lib/firebase');
 const { verifyToken } = require('../lib/auth');
 
@@ -33,7 +33,7 @@ async function handler(req, res) {
     }
 
     // Create portal session
-    const returnUrl = req.body.returnUrl || process.env.CANCEL_URL;
+    const returnUrl = req.body.returnUrl || defaultPortalReturnUrl();
     const session = await createPortalSession(user.subscription.stripeCustomerId, returnUrl);
 
     res.status(200).json({

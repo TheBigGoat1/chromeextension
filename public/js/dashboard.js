@@ -3,6 +3,44 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 let myProfiles=[], myTrades=[], myFeedback=[], userData=null;
 
+// Pricing cache
+let cachedPricing = null;
+let pricingCacheTime = 0;
+const PRICING_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+
+// Default plan definitions (fallback)
+const DEFAULT_PLANS = [
+  {id:'pro',name:'Pro',price:29,features:['1 Live Trading Account','Real-time Position Monitoring','Basic Analytics','Email Support']},
+  {id:'premium',name:'Premium',price:79,features:['5 Live Trading Accounts','Real-time Position Monitoring','Advanced Analytics & Reports','Priority Support','API Access']}
+];
+
+// Fetch pricing from API (public, no auth required)
+async function fetchPricing() {
+  if (cachedPricing && (Date.now() - pricingCacheTime) < PRICING_CACHE_DURATION) {
+    return cachedPricing;
+  }
+  try {
+    const response = await apiCall('GET', '/pricing');
+    if (response && response.plans) {
+      cachedPricing = Object.values(response.plans).map(p => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        features: p.features || []
+      }));
+      pricingCacheTime = Date.now();
+      return cachedPricing;
+    }
+  } catch (e) {
+    console.warn('Failed to fetch pricing:', e);
+  }
+  return DEFAULT_PLANS;
+}
+
+function getDefaultPlans() {
+  return cachedPricing || DEFAULT_PLANS;
+}
+
 // ── Init ─────────────────────────────────────────────────────────────────────
 (async()=>{try{await initFirebase();const u=await requireAuth();userData=u;
 monitorSession(); // Monitor for session expiry/logout
@@ -40,6 +78,8 @@ function initNav(){
 
 async function loadAll(){
 try{
+// Fetch pricing early (non-blocking) so plan cards use admin-updated prices
+fetchPricing();
 const[profR,subR]=await Promise.all([apiCall('GET','/profiles'),apiCall('POST','/verify-subscription',{})]);
 myProfiles=profR.profiles||[];
 const profileCountEl=document.getElementById('profileCount');
@@ -47,8 +87,12 @@ if(profileCountEl)profileCountEl.textContent=myProfiles.length;
 renderProfiles();renderOverview(subR);renderSubInfoFallback(subR);renderSettings();
 // Load trades
 await loadMyTrades();
+// Calculate aggregate PnL from all profiles
+await calculateAggregatePnl();
 // Load billing info for subscription page
 loadBillingInfo();
+// Load support tickets (non-blocking)
+loadMyFeedback().catch(()=>{});
 }catch(e){showToast(e.message,'error')}}
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -61,6 +105,7 @@ const testnetProfiles=myProfiles.filter(p=>p.type==='testnet').length;
 document.getElementById('statProfiles').textContent=activeProfiles;
 document.getElementById('statTrades').textContent=liveProfiles;
 document.getElementById('statOpen').textContent=testnetProfiles;
+// PnL will be calculated after trade data loads
 document.getElementById('statPnl').textContent='—';
 document.getElementById('statPnl').style.color='var(--text-muted)';
 
@@ -270,7 +315,22 @@ incomeDocs.forEach(d=>{if(Array.isArray(d.records))records.push(...d.records)});
 if(!records.length){c.innerHTML='<div class="empty-state"><p>No income/PnL data synced yet.</p></div>';return}
 // Sort by time desc
 records.sort((a,b)=>(b.time||0)-(a.time||0));
-c.innerHTML=`<div class="table-wrap"><table><thead><tr>
+// Calculate PnL summary
+let totalIncome=0,realizedPnl=0,commissions=0,funding=0;
+records.forEach(r=>{
+const amt=parseFloat(r.income||0);
+if(!isNaN(amt)){totalIncome+=amt;
+const t=(r.incomeType||'').toUpperCase();
+if(t==='REALIZED_PNL')realizedPnl+=amt;
+else if(t==='COMMISSION')commissions+=amt;
+else if(t==='FUNDING_FEE')funding+=amt}});
+const summaryHtml=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px">
+<div class="card" style="padding:10px;text-align:center"><div class="text-xs text-muted">Net Income</div><div class="text-sm fw-600 ${totalIncome>=0?'text-success':'text-danger'}">${totalIncome>=0?'+':''}${totalIncome.toFixed(4)} USDT</div></div>
+<div class="card" style="padding:10px;text-align:center"><div class="text-xs text-muted">Realized PnL</div><div class="text-sm fw-600 ${realizedPnl>=0?'text-success':'text-danger'}">${realizedPnl>=0?'+':''}${realizedPnl.toFixed(4)}</div></div>
+<div class="card" style="padding:10px;text-align:center"><div class="text-xs text-muted">Commissions</div><div class="text-sm fw-600 text-danger">${commissions.toFixed(4)}</div></div>
+<div class="card" style="padding:10px;text-align:center"><div class="text-xs text-muted">Funding Fees</div><div class="text-sm fw-600 ${funding>=0?'text-success':'text-danger'}">${funding>=0?'+':''}${funding.toFixed(4)}</div></div>
+</div>`;
+c.innerHTML=summaryHtml+`<div class="table-wrap"><table><thead><tr>
 <th>Symbol</th><th>Type</th><th>Income</th><th>Asset</th><th>Time</th>
 </tr></thead><tbody>${records.slice(0,200).map(r=>{
 const amt=parseFloat(r.income||0);
@@ -327,6 +387,27 @@ return`<tr>
 <td class="text-sm">${p.leverage}x</td>
 </tr>`}).join('')}</tbody></table></div>`}
 
+// ═══════════════════════════════════════════════════════════════════════════
+// PNL AGGREGATION
+// ═══════════════════════════════════════════════════════════════════════════
+async function calculateAggregatePnl(){
+try{
+const allIncome=[];
+for(const p of myProfiles){
+try{
+const r=await apiCall('GET',`/my-trades?type=history&limit=200&profileId=${encodeURIComponent(p.id)}`);
+const history=r.history||[];
+history.filter(h=>h.type==='income').forEach(d=>{
+if(Array.isArray(d.records))allIncome.push(...d.records)});
+}catch(e){console.warn('PnL fetch error for',p.name,e.message)}}
+if(!allIncome.length){document.getElementById('statPnl').textContent='—';document.getElementById('statPnl').style.color='var(--text-muted)';return}
+let totalPnl=0;
+allIncome.forEach(r=>{const amt=parseFloat(r.income||0);if(!isNaN(amt))totalPnl+=amt});
+const el=document.getElementById('statPnl');
+el.textContent=(totalPnl>=0?'+':'')+totalPnl.toFixed(2);
+el.style.color=totalPnl>=0?'var(--success)':'var(--danger)';
+}catch(e){console.error('Aggregate PnL error:',e)}}
+
 function renderSyncStatus(c){
 const syncs=historyData.syncs;
 if(!syncs.length){c.innerHTML='<div class="empty-state"><p>No sync records yet. Use the extension to sync your trade history.</p></div>';return}
@@ -356,7 +437,9 @@ function getCachedBillingPlans(){
     const raw=localStorage.getItem(BILLING_PLANS_CACHE_KEY);
     if(!raw)return null;
     const parsed=JSON.parse(raw);
-    return Array.isArray(parsed)?parsed:null;
+    // Expire after 10 minutes
+    if(parsed.ts && (Date.now()-parsed.ts)>10*60*1000)return null;
+    return Array.isArray(parsed.data)?parsed.data:null;
   }catch(_){
     return null;
   }
@@ -365,7 +448,7 @@ function getCachedBillingPlans(){
 function cacheBillingPlans(plans){
   try{
     if(Array.isArray(plans)&&plans.length){
-      localStorage.setItem(BILLING_PLANS_CACHE_KEY,JSON.stringify(plans));
+      localStorage.setItem(BILLING_PLANS_CACHE_KEY,JSON.stringify({data:plans,ts:Date.now()}));
     }
   }catch(_){
     // Ignore storage errors (private mode/quota)
@@ -395,12 +478,7 @@ async function loadBillingInfo(){
 function renderFallbackPlans(cachedPlans=null){
   const grid=document.getElementById('billingPlansGrid');
   if(!grid)return;
-  // Prefer cached server plans (includes admin-updated pricing), otherwise use defaults.
-  const defaultPlans=[
-    {id:'pro',name:'Pro',price:29,features:['1 Live Trading Account','Real-time Position Monitoring','Basic Analytics','Email Support']},
-    {id:'premium',name:'Premium',price:79,features:['5 Live Trading Accounts','Real-time Position Monitoring','Advanced Analytics & Reports','Priority Support','API Access']}
-  ];
-  const plans=(Array.isArray(cachedPlans)&&cachedPlans.length)?cachedPlans:defaultPlans;
+  const plans=(Array.isArray(cachedPlans)&&cachedPlans.length)?cachedPlans:getDefaultPlans();
   grid.innerHTML=plans.map(p=>`<div class="billing-plan-option" onclick="selectPlan('${p.id}')" style="cursor:pointer">
     <div class="plan-name">${p.name}</div>
     <div class="plan-price">$${p.price}<span class="text-sm text-muted">/mo</span></div>
@@ -598,21 +676,49 @@ async function selectPlan(planId){
   await subscribe(planId);
 }
 
+function getStoredExtensionIdForCheckout() {
+  try {
+    const q = new URLSearchParams(window.location.search).get('ext');
+    if (q && /^[a-p]{32}$/.test(q)) {
+      sessionStorage.setItem('btep_checkout_ext', q);
+      return q;
+    }
+  } catch (_) {}
+  try {
+    const s = sessionStorage.getItem('btep_checkout_ext');
+    if (s && /^[a-p]{32}$/.test(s)) return s;
+  } catch (_) {}
+  return null;
+}
+
 async function subscribe(plan){
   try{
-    showToast('Redirecting to checkout…','info');
-    const r=await apiCall('POST','/billing',{action:'create-checkout',planId:plan});
-    if(r.checkoutUrl)window.location.href=r.checkoutUrl;
-    else if(r.url)window.location.href=r.url;
-    else showToast('Could not create checkout session','error');
+    showToast('Opening Stripe checkout in a new tab…','info');
+    const ext = getStoredExtensionIdForCheckout();
+    const body = { action: 'create-checkout', planId: plan };
+    if (ext) body.extensionId = ext;
+    const r=await apiCall('POST','/billing', body);
+    const url=r.checkoutUrl||r.url;
+    if(url){
+      const w=window.open(url,'_blank','noopener,noreferrer');
+      if(!w||w.closed)window.location.href=url;
+      else showToast('Complete payment in the new tab. When done, return here or open the extension — your plan syncs automatically.','info');
+    }else showToast('Could not create checkout session','error');
   }catch(e){showToast(e.message,'error')}
 }
 
 async function openPortal(){
   try{
-    const r=await apiCall('POST','/billing',{action:'create-portal'});
-    if(r.portalUrl)window.location.href=r.portalUrl;
-    else showToast('Could not open billing portal','error');
+    const ext = getStoredExtensionIdForCheckout();
+    const body = { action: 'create-portal' };
+    if (ext) body.extensionId = ext;
+    const r=await apiCall('POST','/billing', body);
+    const url=r.portalUrl;
+    if(url){
+      const w=window.open(url,'_blank','noopener,noreferrer');
+      if(!w||w.closed)window.location.href=url;
+      else showToast('Stripe billing opened in a new tab. After you finish, use “Return to Profie” on the green page — not the dashboard.','info');
+    }else showToast('Could not open billing portal','error');
   }catch(e){showToast(e.message,'error')}
 }
 
@@ -717,7 +823,7 @@ c.innerHTML=tickets.map(t=>`<div class="ticket-item${t.userUnread?' unread':''}"
 <span class="text-xs text-muted">${formatDateTime(t.updatedAt||t.createdAt)}</span>
 </div>
 </div>`).join('')}
-catch(e){document.getElementById('myFeedbackList').innerHTML='<div class="empty-state"><p class="text-danger">Failed to load tickets</p></div>'}}
+catch(e){console.error('Load tickets error:',e);document.getElementById('myFeedbackList').innerHTML=`<div class="empty-state"><p class="text-danger">Failed to load tickets</p><p class="text-xs text-muted mt-1">${esc(e.message||'Unknown error')}</p><button class="btn btn-ghost btn-sm mt-2" onclick="loadMyFeedback()">↻ Retry</button></div>`}}
 
 function getTypeBadgeClass(type){
 const m={support:'badge-primary',bug:'badge-danger',feature:'badge-warning',billing:'badge-success',feedback:'badge-muted'};
@@ -787,3 +893,53 @@ document.querySelector('[data-section="feedback"]')?.addEventListener('click',()
 function openModal(id){document.getElementById(id).classList.remove('hidden')}
 function closeModal(id){document.getElementById(id).classList.add('hidden')}
 document.querySelectorAll('.modal-overlay').forEach(m=>{m.addEventListener('click',e=>{if(e.target===m)m.classList.add('hidden')})});
+
+// Live subscription sync. Re-verify when the tab becomes visible again or
+// gets focus, and on explicit post-payment messages from hosted pages.
+let __syncInFlight = false;
+let __lastSubscriptionSyncAt = 0;
+async function refreshSubscriptionAndProfiles(reason){
+  if (__syncInFlight) return;
+  const now = Date.now();
+  if (now - __lastSubscriptionSyncAt < 1500) return;
+  __syncInFlight = true;
+  try {
+    const profR = await apiCall('GET', '/profiles');
+    const subR = await apiCall('POST', '/verify-subscription', {});
+    myProfiles = profR.profiles || [];
+    const pc = document.getElementById('profileCount');
+    if (pc) pc.textContent = myProfiles.length;
+    renderProfiles();
+    renderOverview(subR);
+    renderSubInfoFallback(subR);
+    renderSettings();
+    loadBillingInfo();
+    __lastSubscriptionSyncAt = Date.now();
+    if (reason === 'payment') {
+      try { showToast('Subscription updated', 'success'); } catch(_) {}
+    }
+  } catch (e) {
+    console.warn('[dashboard] resync failed:', e && e.message);
+  } finally {
+    __syncInFlight = false;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    refreshSubscriptionAndProfiles('visibility');
+  }
+});
+
+window.addEventListener('focus', () => {
+  refreshSubscriptionAndProfiles('focus');
+});
+
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== window.location.origin) return;
+  const data = ev.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'BTEP_SUBSCRIPTION_UPDATED' || data.type === 'BTEP_PORTAL_RETURN') {
+    refreshSubscriptionAndProfiles('payment');
+  }
+});

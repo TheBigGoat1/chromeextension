@@ -21,11 +21,13 @@ const DEFAULT_PLANS = {
     interval: 'month',
     features: [
       '1 Live Trading Account',
+      'Up to 5 Paper Accounts',
       'Real-time Position Monitoring',
       'Basic Analytics',
       'Email Support'
     ],
     maxLiveAccounts: 1,
+    maxPaperAccounts: 5,
     isActive: true,
     stripePriceId: null
   },
@@ -38,12 +40,15 @@ const DEFAULT_PLANS = {
     interval: 'month',
     features: [
       '5 Live Trading Accounts',
+      '1 Paper Account',
+      'Copy Trading & Multi-account',
       'Real-time Position Monitoring',
       'Advanced Analytics & Reports',
       'Priority Support',
       'API Access'
     ],
     maxLiveAccounts: 5,
+    maxPaperAccounts: 1,
     isActive: true,
     stripePriceId: null
   }

@@ -5,14 +5,14 @@
 <title>Help — Profie</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/css/styles.css"/>
-<style>body{background:var(--bg-base);padding:24px}.help-container{max-width:680px;margin:0 auto}</style>
+<style>body{background:var(--bg-base);padding:24px;visibility:hidden}.help-container{max-width:680px;margin:0 auto}</style>
 </head>
 <body>
 <div class="help-container">
 <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
 <svg width="32" height="32" viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="9" fill="#131E2E"/><path d="M18 4L30 10v8.5c0 6.2-5 12-12 13.5C11 30.5 6 24.7 6 18.5V10L18 4z" fill="#1F3048" stroke="#CCCFD4" stroke-width="0.8"/><rect x="10.5" y="21" width="2.5" height="5.5" rx="0.7" fill="#5C86A3"/><rect x="14.5" y="17.5" width="2.5" height="9" rx="0.7" fill="#5C86A3"/><rect x="18.5" y="13.5" width="2.5" height="13" rx="0.7" fill="#5C86A3"/><rect x="22.5" y="19" width="2.5" height="7.5" rx="0.7" fill="#5C86A3" opacity="0.7"/></svg>
 <div><h1 style="font-size:1.1rem;margin:0">Profie — Help Center</h1><p class="text-sm text-muted" style="margin:0">Setup guide &amp; FAQ</p></div>
-<a href="/dashboard.html" class="btn btn-secondary btn-sm" style="margin-left:auto">Dashboard</a>
+<a href="/login.html" class="btn btn-secondary btn-sm" style="margin-left:auto">Trader sign in</a>
 </div>
 
 <div class="card mb-2"><div class="card-title mb-1">Getting Started</div>
@@ -20,7 +20,7 @@
 <li><strong>Create an account</strong> — <a href="/register.html" style="color:var(--primary)">Register here</a> with your email and password.</li>
 <li><strong>Install the extension</strong> — Add the Profie Chrome Extension from the Chrome Web Store or load it as an unpacked extension.</li>
 <li><strong>Login in the extension</strong> — Use the same email/password. Your profiles sync automatically.</li>
-<li><strong>Create an API Profile</strong> — Go to <a href="/dashboard.html" style="color:var(--primary)">Dashboard</a> → API Profiles → Add Profile. Enter your Binance API key &amp; secret.</li>
+<li><strong>Create an API profile</strong> — In the Chrome extension, open <strong>Setup</strong> → <strong>API keys &amp; profiles</strong>, add your Binance API key &amp; secret, test connection, then save.</li>
 <li><strong>Start trading</strong> — Open the extension, select your profile, configure settings, and execute trades!</li>
 </ol></div>
 
@@ -54,12 +54,16 @@
 </div>
 
 <div class="card mb-2"><div class="card-title mb-1">Failed Payments</div>
-<p class="text-sm text-muted">If a payment fails, your subscription enters a grace period. You'll receive an email notification. If payment is not resolved, your plan downgrades to Free mode (paper-only). Update your payment method in the <a href="/dashboard.html" style="color:var(--primary)">Stripe Customer Portal</a>.</p>
+<p class="text-sm text-muted">If a payment fails, your subscription enters a grace period. You'll receive an email notification. If payment is not resolved, your plan downgrades to Free mode (paper-only). Update your payment method from the <strong>Profie extension</strong>: Setup → Plans &amp; subscription → <strong>Manage / Change Plan</strong> (opens Stripe Customer Portal). When Stripe finishes, use <strong>Return to Profie</strong> on the green page, then reopen the extension.</p>
 </div>
 
 <div class="card"><div class="card-title mb-1">Contact Support</div>
-<p class="text-sm text-muted">Email: <strong>support@profie.app</strong><br/>Use the <a href="/dashboard.html" style="color:var(--primary)">Feedback</a> section in your dashboard to submit bug reports, feature requests, or support tickets.</p>
+<p class="text-sm text-muted">Email: <strong>support@profie.app</strong><br/>Use <strong>Help and Feedback</strong> in the extension (Setup tab) to submit bug reports, feature requests, or support tickets.</p>
 </div>
 </div>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="/js/auth.js"></script>
+<script>(async()=>{try{await initFirebase();await requireAuth();}catch(e){window.location.href='/login.html';return;}document.body.style.visibility='visible';monitorSession();})();</script>
 </body>
 </html>

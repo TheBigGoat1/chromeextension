@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Successful — Profie</title>
+  <style>
+    :root {
+      --bg: #0b0e11;
+      --card: #12161c;
+      --card-border: #1f2631;
+      --text: #eaecef;
+      --muted: #8892a0;
+      --accent: #0ecb81;
+      --accent-soft: rgba(14, 203, 129, 0.12);
+      --yellow: #f0b90b;
+      --danger: #f6465d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 50% -10%, rgba(14, 203, 129, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 36px 30px 30px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.40);
+      text-align: center;
+    }
+    .check-wrap {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 20px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .check-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(14, 203, 129, 0.35);
+      animation: ring 1.6s ease-out infinite;
+    }
+    @keyframes ring {
+      0%   { transform: scale(0.9); opacity: 0.9; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+    .check { width: 42px; height: 42px; }
+    .check svg { width: 100%; height: 100%; }
+    .check path {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: draw 0.6s ease-out 0.15s forwards;
+    }
+    @keyframes draw { to { stroke-dashoffset: 0; } }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+    .plan-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+    }
+    .features {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin: 18px 0 22px;
+      text-align: left;
+    }
+    .features h3 {
+      font-size: 11px;
+      color: var(--yellow);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      font-weight: 700;
+    }
+    .features ul { list-style: none; }
+    .features li {
+      padding: 6px 0 6px 24px;
+      color: var(--text);
+      font-size: 13.5px;
+      position: relative;
+    }
+    .features li::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 12px;
+      width: 14px; height: 14px;
+      background: var(--accent);
+      -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 12l5 5L20 6' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") center/contain no-repeat;
+              mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 12l5 5L20 6' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>") center/contain no-repeat;
+    }
+
+    .sync-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-bottom: 22px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--card-border);
+    }
+    .sync-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+    .sync-dot.syncing { background: var(--yellow); animation: pulse 1.2s ease-in-out infinite; }
+    .sync-dot.synced  { background: var(--accent); box-shadow: 0 0 8px rgba(14, 203, 129, 0.6); }
+    .sync-dot.failed  { background: var(--danger); }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+
+    .primary-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 28px;
+      background: linear-gradient(180deg, var(--accent), #0bb574);
+      color: #0b1d14;
+      font-weight: 700;
+      font-size: 14px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+      box-shadow: 0 8px 20px rgba(14, 203, 129, 0.25);
+      width: 100%;
+    }
+    .primary-btn:hover { filter: brightness(1.05); transform: translateY(-1px); box-shadow: 0 10px 26px rgba(14, 203, 129, 0.35); }
+    .primary-btn:active { transform: translateY(0); }
+    .primary-btn svg { width: 16px; height: 16px; }
+
+    .hint {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Loading state */
+    .loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 8px 0 4px;
+    }
+    .spinner {
+      width: 38px; height: 38px;
+      border: 3px solid rgba(240, 185, 11, 0.18);
+      border-top-color: var(--yellow);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error state */
+    .error .check-wrap { background: rgba(246, 70, 93, 0.10); }
+    .error h1 { color: var(--danger); }
+    .error .primary-btn {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      box-shadow: none;
+    }
+    .error .primary-btn:hover { background: rgba(255, 255, 255, 0.04); box-shadow: none; }
+
+    @media (max-width: 500px) {
+      .card { padding: 28px 22px 24px; }
+      h1 { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <!-- Loading state -->
+    <div id="state-loading" class="loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <h1 style="font-size:19px;">Confirming your payment…</h1>
+      <p class="subtitle" style="margin-bottom:0;">This usually takes a few seconds.</p>
+    </div>
+
+    <!-- Success state -->
+    <div id="state-success" style="display:none;">
+      <div class="check-wrap">
+        <div class="check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>
+        </div>
+      </div>
+      <div class="plan-chip" id="planChip">Pro plan activated</div>
+      <h1 id="successTitle">Payment successful</h1>
+      <p class="subtitle" id="successSubtitle">You're now on Profie Pro. Your extension has already been updated.</p>
+
+      <div class="features">
+        <h3>What you just unlocked</h3>
+        <ul id="featuresList"></ul>
+      </div>
+
+      <div class="sync-row" id="syncRow">
+        <span class="sync-dot syncing" id="syncDot"></span>
+        <span id="syncText">Syncing with your extension…</span>
+      </div>
+
+      <button class="primary-btn" id="returnBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5"/>
+          <path d="M12 19l-7-7 7-7"/>
+        </svg>
+        Return to Profie
+      </button>
+      <p class="hint" id="returnHint">Click the button above to close this tab and head back to the extension.</p>
+      <p class="hint" id="webDashHint" style="display:none;margin-top:8px"><a href="/dashboard.html" style="color:var(--accent);text-decoration:none;font-weight:600">Open web dashboard</a> (optional — your extension already syncs).</p>
+    </div>
+
+    <!-- Error state -->
+    <div id="state-error" class="error" style="display:none;">
+      <div class="check-wrap">
+        <div class="check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="#f6465d"/></svg>
+        </div>
+      </div>
+      <h1>Still confirming…</h1>
+      <p class="subtitle" id="errorMessage">We haven't heard back from Stripe yet. Your payment is likely fine — reopen the extension to check, or retry below.</p>
+      <button class="primary-btn" id="retryBtn" type="button">Retry</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Production extension ID — set this AFTER publishing to the Chrome Web Store
+      // so the site can message the published build even when ?ext= is missing.
+      const PROD_EXTENSION_ID = '';
+
+      const FEATURE_LISTS = {
+        pro: [
+          '1 live Binance account + up to 5 paper accounts',
+          'Real-time position monitoring',
+          'Email support',
+          'All free-tier features'
+        ],
+        premium: [
+          'Up to 5 live accounts + 1 paper account',
+          'Multi-account simultaneous execution',
+          'Priority execution speed',
+          'Priority support + everything in Pro'
+        ]
+      };
+
+      const els = {
+        loading: document.getElementById('state-loading'),
+        success: document.getElementById('state-success'),
+        error: document.getElementById('state-error'),
+        title: document.getElementById('successTitle'),
+        subtitle: document.getElementById('successSubtitle'),
+        chip: document.getElementById('planChip'),
+        features: document.getElementById('featuresList'),
+        errorMessage: document.getElementById('errorMessage'),
+        returnBtn: document.getElementById('returnBtn'),
+        returnHint: document.getElementById('returnHint'),
+        retryBtn: document.getElementById('retryBtn'),
+        syncDot: document.getElementById('syncDot'),
+        syncText: document.getElementById('syncText')
+      };
+
+      els.returnBtn.addEventListener('click', closeAndReturn);
+      els.retryBtn.addEventListener('click', () => window.location.reload());
+
+      const params = new URLSearchParams(window.location.search);
+      const sessionId = params.get('session_id');
+      const extIdParam = params.get('ext');
+      const candidateExtIds = Array.from(new Set([extIdParam, PROD_EXTENSION_ID].filter(Boolean)));
+
+      if (!sessionId) {
+        return showError('No checkout session was found in the URL. Please try subscribing again from the extension.');
+      }
+
+      confirmPayment().catch((err) => {
+        console.error('[payment-success]', err);
+        // Stripe only redirects here AFTER a successful charge, so we render
+        // success optimistically even if the extension never responds.
+        showSuccess('pro', { optimistic: true });
+        setSyncState('failed');
+      });
+
+      async function confirmPayment() {
+        // Same as legacy flow: hit the API so Firebase is updated from Stripe
+        // even if webhooks are delayed (extension still needs ext= or popup open).
+        try {
+          const origin = window.location.origin;
+          await fetch(
+            `${origin}/api/payment-success?session_id=${encodeURIComponent(sessionId)}`,
+            { method: 'GET', credentials: 'include' }
+          );
+        } catch (e) {
+          console.warn('[payment-success] server confirm:', e);
+        }
+
+        const result = await notifyExtensionWithRetry();
+        if (result.delivered && result.snapshot) {
+          showSuccess(result.snapshot.plan || 'pro', result.snapshot);
+          setSyncState('synced');
+        } else if (result.delivered) {
+          showSuccess('pro', { optimistic: true });
+          setSyncState('synced');
+        } else {
+          showSuccess('pro', { optimistic: true, noExtension: true });
+          setSyncState('failed');
+        }
+      }
+
+      async function notifyExtensionWithRetry() {
+        if (!chrome?.runtime?.sendMessage || candidateExtIds.length === 0) {
+          return { delivered: false };
+        }
+        const payload = { type: 'subscription-activated', sessionId };
+        for (let attempt = 1; attempt <= 10; attempt++) {
+          const results = await Promise.allSettled(
+            candidateExtIds.map((id) => sendExternalMessage(id, payload))
+          );
+          const ok = results
+            .map((r) => (r.status === 'fulfilled' ? r.value : null))
+            .find((v) => v && v.ok);
+          if (ok) return { delivered: true, snapshot: ok.snapshot || null };
+          if (attempt < 10) await sleep(3000);
+        }
+        return { delivered: false };
+      }
+
+      function sendExternalMessage(extensionId, payload) {
+        return new Promise((resolve) => {
+          try {
+            chrome.runtime.sendMessage(extensionId, payload, (response) => {
+              const err = chrome.runtime.lastError;
+              if (err) return resolve({ ok: false, error: err.message });
+              resolve(response || { ok: true });
+            });
+          } catch (e) {
+            resolve({ ok: false, error: e.message });
+          }
+        });
+      }
+
+      function showSuccess(plan, verify) {
+        els.loading.style.display = 'none';
+        els.success.style.display = 'block';
+        const dashHint = document.getElementById('webDashHint');
+        if (dashHint && !extIdParam) dashHint.style.display = 'block';
+
+        const planLabel = plan === 'premium' ? 'Premium' : 'Pro';
+        els.title.textContent = 'Payment successful';
+        els.chip.textContent = `${planLabel} plan activated`;
+        els.subtitle.textContent = `You're now on Profie ${planLabel}. Your extension has already been updated.`;
+
+        if (verify?.optimistic) {
+          els.subtitle.textContent = `Payment received. The extension will finish syncing within a few seconds — no refresh needed.`;
+        }
+
+        const features = FEATURE_LISTS[plan] || FEATURE_LISTS.pro;
+        els.features.innerHTML = features.map((f) => `<li>${escape(f)}</li>`).join('');
+      }
+
+      function showError(message) {
+        els.loading.style.display = 'none';
+        els.error.style.display = 'block';
+        els.errorMessage.textContent = message;
+      }
+
+      function setSyncState(state) {
+        els.syncDot.classList.remove('syncing', 'synced', 'failed');
+        els.syncDot.classList.add(state);
+        if (state === 'synced') {
+          els.syncText.textContent = 'Extension updated — your new plan is live.';
+        } else if (state === 'failed') {
+          els.syncText.textContent = 'Open the extension to finish syncing (one click, no refresh).';
+          els.returnHint.textContent = 'Click the button above, then click the Profie icon in your Chrome toolbar.';
+        }
+      }
+
+      function closeAndReturn() {
+        // Try to close the tab. Works when the tab was opened by the extension
+        // via chrome.tabs.create / window.open (which is how we launch checkout).
+        // If the browser blocks window.close() (rare for script-opened tabs),
+        // we fall back to a clear hint so the user isn't stranded.
+        try { window.close(); } catch (_) {}
+        // If still open after 200ms, the browser blocked the close. Show a hint.
+        setTimeout(() => {
+          if (!document.hidden && document.visibilityState === 'visible') {
+            els.returnHint.innerHTML = 'Close this tab manually, then click the <strong>Profie</strong> icon in your Chrome toolbar — your plan is already updated.';
+            els.returnBtn.disabled = true;
+            els.returnBtn.style.opacity = '0.7';
+          }
+        }, 250);
+      }
+
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+      function escape(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+      }
+    })();
+  </script>
+</body>
+</html>

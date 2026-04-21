@@ -2,6 +2,7 @@ const corsMiddleware = require('../lib/cors');
 const { getSubscriptionDetails, getInvoices } = require('../lib/stripe');
 const { getUser, getUserByEmail } = require('../lib/firebase');
 const { verifyToken } = require('../lib/auth');
+const { PLAN_RULES } = require('../lib/plans');
 
 // Plan pricing for display
 const PLAN_PRICING = {
@@ -57,7 +58,8 @@ async function handler(req, res) {
         active: false,
         status: subscription?.status || 'none',
         plan: subscription?.plan || null,
-        currentPeriodEnd: subscription?.currentPeriodEnd || null
+        currentPeriodEnd: subscription?.currentPeriodEnd || null,
+        cancelAtPeriodEnd: !!subscription?.cancelAtPeriodEnd
       });
     }
 
@@ -69,6 +71,10 @@ async function handler(req, res) {
       const plan = subscription.plan;
       const pricing = PLAN_PRICING[plan] || { amount: 0, interval: 'month' };
       
+      // Pull plan caps from centralized rules so client + server never diverge.
+      const effectivePlanId = isActive ? plan : 'free';
+      const planRules = PLAN_RULES[effectivePlanId] || PLAN_RULES.free;
+
       // Build base response
       const response = {
         active: isActive,
@@ -77,7 +83,9 @@ async function handler(req, res) {
         currentPeriodEnd: new Date(stripeSubscription.current_period_end * 1000).toISOString(),
         currentPeriodStart: new Date(stripeSubscription.current_period_start * 1000).toISOString(),
         cancelAtPeriodEnd: stripeSubscription.cancel_at_period_end,
-        maxLiveAccounts: plan === 'premium' ? 5 : (plan === 'pro' ? 1 : 0),
+        maxLiveAccounts: planRules.maxLiveAccounts,
+        maxPaperAccounts: planRules.maxPaperAccounts,
+        features: planRules.features,
         // Billing info
         billingAmount: pricing.amount,
         billingInterval: pricing.interval,
@@ -125,6 +133,7 @@ async function handler(req, res) {
         status: subscription.status,
         plan: subscription.plan,
         currentPeriodEnd: subscription.currentPeriodEnd,
+        cancelAtPeriodEnd: !!subscription.cancelAtPeriodEnd,
         cached: true
       });
     }

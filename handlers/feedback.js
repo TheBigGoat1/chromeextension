@@ -49,25 +49,37 @@ async function handleGet(req, res, uid, email) {
       });
     }
 
-    // List tickets
-    let query = db.collection('feedback').orderBy('updatedAt', 'desc');
+    // List tickets — use simple queries to avoid composite index requirements
+    let query = db.collection('feedback');
     if (!isAdmin) {
       query = query.where('uid', '==', uid);
     }
     if (unreadOnly === 'true') {
-      query = isAdmin 
-        ? query.where('adminUnread', '==', true)
-        : query.where('userUnread', '==', true);
+      if (isAdmin) {
+        query = query.where('adminUnread', '==', true);
+      } else {
+        query = query.where('userUnread', '==', true);
+      }
     }
     const snap = await query.limit(100).get();
-    const tickets = snap.docs.map(doc => formatTicket(doc.id, doc.data()));
+    const tickets = snap.docs
+      .map(doc => formatTicket(doc.id, doc.data()))
+      .sort((a, b) => {
+        const ta = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+        const tb = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        return tb - ta;
+      });
     
     // Get unread count
-    const unreadQuery = isAdmin
-      ? db.collection('feedback').where('adminUnread', '==', true)
-      : db.collection('feedback').where('uid', '==', uid).where('userUnread', '==', true);
-    const unreadSnap = await unreadQuery.count().get();
-    const unreadCount = unreadSnap.data().count;
+    let unreadQuery = db.collection('feedback');
+    if (!isAdmin) {
+      unreadQuery = unreadQuery.where('uid', '==', uid);
+    }
+    unreadQuery = isAdmin
+      ? unreadQuery.where('adminUnread', '==', true)
+      : unreadQuery.where('userUnread', '==', true);
+    const unreadSnap = await unreadQuery.get();
+    const unreadCount = unreadSnap.size;
 
     res.status(200).json({ tickets, unreadCount });
   } catch (err) {

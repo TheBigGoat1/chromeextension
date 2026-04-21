@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-brand-name>Loading...</title>
+  <link rel="stylesheet" href="styles/popup.css">
+</head>
+<body>
+  <!-- Auth Screen (shown when not logged in) -->
+  <div class="auth-container" id="authContainer">
+    <div class="auth-box">
+      <div class="auth-logo">
+        <div data-brand-logo></div>
+        <h1 data-brand-name>Loading...</h1>
+        <p class="auth-subtitle" data-brand-tagline>Professional trade execution</p>
+      </div>
+
+      <!-- Login Form -->
+      <div class="auth-form" id="loginForm">
+        <h2>Welcome Back</h2>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="loginEmail" class="input-field" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="loginPassword" class="input-field" placeholder="Enter your password" autocomplete="current-password">
+        </div>
+        <div class="auth-error hidden" id="loginError"></div>
+        <button class="btn btn-primary auth-btn" id="loginBtn">Sign In</button>
+        <div class="auth-links">
+          <a href="#" id="showRegister">Don't have an account? <strong>Sign Up</strong></a>
+          <a href="#" id="showForgotPassword">Forgot Password?</a>
+        </div>
+      </div>
+
+      <!-- Register Form -->
+      <div class="auth-form hidden" id="registerForm">
+        <div class="auth-screen-nav">
+          <button type="button" class="auth-back-btn" id="registerBackBtn" aria-label="Back to sign in">← Back</button>
+        </div>
+        <h2>Create Account</h2>
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="registerUsername" class="input-field" placeholder="Your display name" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="registerEmail" class="input-field" placeholder="you@example.com" autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="registerPassword" class="input-field" placeholder="Min 6 characters" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label>Confirm Password</label>
+          <input type="password" id="registerConfirmPassword" class="input-field" placeholder="Repeat password" autocomplete="new-password">
+        </div>
+        <div class="auth-error hidden" id="registerError"></div>
+        <button class="btn btn-primary auth-btn" id="registerBtn">Create Account</button>
+        <div class="auth-links">
+          <a href="#" id="showLogin">Already have an account? <strong>Sign In</strong></a>
+        </div>
+      </div>
+
+      <!-- Forgot Password Form -->
+      <div class="auth-form hidden" id="forgotPasswordForm">
+        <h2>Reset Password</h2>
+        <p class="auth-info">Enter your email and we'll send you a reset link.</p>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="resetEmail" class="input-field" placeholder="you@example.com">
+        </div>
+        <div class="auth-error hidden" id="resetError"></div>
+        <div class="auth-success hidden" id="resetSuccess"></div>
+        <button class="btn btn-primary auth-btn" id="resetBtn">Send Reset Link</button>
+        <div class="auth-links">
+          <a href="#" id="backToLogin">Back to Sign In</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App (shown when logged in) -->
+  <div class="app-container hidden" id="appContainer">
+    <!-- Header with Tabs -->
+    <header class="header">
+      <div class="header-brand">
+        <div class="logo">
+          <svg class="logo-icon" width="26" height="26" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="36" height="36" rx="8" fill="#131E2E"/>
+            <path d="M18 4L30 10v8.5c0 6.2-5 12-12 13.5C11 30.5 6 24.7 6 18.5V10L18 4z" fill="#1F3048" stroke="#CCCFD4" stroke-width="0.8"/>
+            <rect x="10.5" y="21" width="2.5" height="5.5" rx="0.7" fill="#5C86A3"/>
+            <rect x="14.5" y="17.5" width="2.5" height="9" rx="0.7" fill="#5C86A3"/>
+            <rect x="18.5" y="13.5" width="2.5" height="13" rx="0.7" fill="#5C86A3"/>
+            <rect x="22.5" y="19" width="2.5" height="7.5" rx="0.7" fill="#5C86A3" opacity="0.7"/>
+          </svg>
+        </div>
+      </div>
+      <nav class="header-nav" aria-label="Main sections">
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="trade" role="tab" aria-selected="true" aria-controls="tradeTab" id="tab-trade" title="Orders, stops, and execution">Trade</button>
+          <button type="button" class="tab-btn" data-tab="accounts" role="tab" aria-selected="false" aria-controls="accountsTab" id="tab-accounts" title="Profiles, API keys, billing, copy trading, help">Setup</button>
+        </div>
+      </nav>
+      <div class="header-actions">
+        <span class="header-status-dot" id="headerStatusDot" title="Disconnected"></span>
+        <button type="button" class="header-sign-out-btn" id="signOutHeaderBtn" data-btep-sign-out="1" title="Sign out" aria-label="Sign out">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+        <button class="theme-toggle-btn" id="themeToggleBtn" title="Toggle light and dark mode" aria-label="Toggle theme">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="1.8" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.2"/><line x1="3.4" y1="3.4" x2="5" y2="5"/><line x1="19" y1="19" x2="20.6" y2="20.6"/><line x1="1.8" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.2" y2="12"/><line x1="3.4" y1="20.6" x2="5" y2="19"/><line x1="19" y1="5" x2="20.6" y2="3.4"/></svg>
+        </button>
+        <button class="minimize-btn view-toggle-btn" id="minimizeBtn" title="Minimize" aria-label="Minimize">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M9.5 2V6.5H14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 2L9.5 6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6.5 14V9.5H2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M2 14L6.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button class="expand-btn view-toggle-btn hidden" id="expandBtn" title="Expand" aria-label="Expand">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 2H14V6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M14 2L9.5 6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M6 14H2V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M2 14L6.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div class="header-context-strip" id="headerContextStrip" role="status" aria-live="polite">
+      <span class="hcs-label">Mode</span>
+      <span class="hcs-value" id="headerModeStrip">Paper</span>
+      <span class="hcs-sep" aria-hidden="true">·</span>
+      <span class="hcs-label">Plan</span>
+      <span class="hcs-value" id="headerPlanStrip">Free</span>
+    </div>
+
+    <!-- Minimized View -->
+    <div class="minimized-view hidden" id="minimizedView">
+      <button class="slide-lock-btn" id="slideLockBtn" title="Toggle slide position">
+        <svg class="lock-icon-unlocked" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+        </svg>
+        <svg class="lock-icon-locked hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </button>
+      <div class="quick-actions-container" id="quickActionsContainer">
+        <div class="quick-actions">
+          <button class="btn btn-long" id="quickBuyBtn">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg></span>
+            BUY / LONG
+          </button>
+          <button class="btn btn-short" id="quickSellBtn">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+            SELL / SHORT
+          </button>
+        </div>
+        <div class="quick-actions secondary">
+          <button class="btn btn-close-limit-long" id="quickCancelLongBtn">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+            Cancel LONG Limits
+          </button>
+          <button class="btn btn-close-limit-short" id="quickCancelShortBtn">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+            Cancel SHORT Limits
+          </button>
+        </div>
+        <div class="quick-actions">
+          <button class="btn btn-close-all" id="quickCloseBtn">Close ALL (Positions, Orders, Stops)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trade Tab Content -->
+    <div class="tab-content active" id="tradeTab">
+      <div class="trade-panel">
+
+        <!-- Toggle Switches Section -->
+        <div class="section toggles-section">
+          <div class="toggle-row">
+            <div class="toggle-group">
+              <label class="toggle-label">
+                <span>Margin Mode</span>
+                <span class="help-icon" data-tooltip="How margin is applied to a trade: Isolated limits risk to one trade; Cross uses all margin.">?</span>
+              </label>
+              <div class="toggle-switch">
+                <button class="toggle-option" data-value="ISOLATED" tabindex="-1">Isolated</button>
+                <button class="toggle-option" data-value="CROSSED" tabindex="-1">Cross</button>
+              </div>
+              <input type="hidden" id="marginMode" value="">
+            </div>
+
+            <div class="toggle-group">
+              <label class="toggle-label">
+                <span>Position Mode</span>
+                <span class="help-icon" data-tooltip="Controls positions per pair: One-Way allows one trade; Hedge allows both long and short.">?</span>
+              </label>
+              <div class="toggle-switch">
+                <button class="toggle-option" data-value="false" tabindex="-1">One-Way</button>
+                <button class="toggle-option" data-value="true" tabindex="-1">Hedge</button>
+              </div>
+              <input type="hidden" id="hedgeMode" value="">
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-group full-width">
+              <label class="toggle-label">
+                <span>Market Type</span>
+                <span class="help-icon" data-tooltip="Shows the market used, such as Spot or Futures trading.">?</span>
+              </label>
+              <div class="toggle-switch triple">
+                <button class="toggle-option" data-value="USD_FUTURES" tabindex="-1">USD-M Futures</button>
+                <button class="toggle-option" data-value="COIN_FUTURES" tabindex="-1">COIN-M Futures</button>
+                <button class="toggle-option" data-value="SPOT" tabindex="-1">Spot</button>
+              </div>
+              <input type="hidden" id="marketType" value="">
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <div class="toggle-group full-width">
+              <label class="toggle-label">
+                <span>Order Type</span>
+                <span class="help-icon" data-tooltip="Defines how the order executes: Market (instant) or Limit (price you choose).">?</span>
+              </label>
+              <div class="toggle-switch">
+                <button class="toggle-option" data-value="MARKET" tabindex="-1">Market Order</button>
+                <button class="toggle-option" data-value="LIMIT" tabindex="-1">Limit Order</button>
+              </div>
+              <input type="hidden" id="orderType" value="">
+            </div>
+          </div>
+
+          <!-- Limit Order Price (shown only for limit orders) -->
+          <div class="toggle-row hidden" id="limitPriceRow">
+            <div class="form-group full-width">
+              <label>
+                Limit Price
+                <span class="help-icon" data-tooltip="Your order sits on the book at this price until filled or cancelled. Set price BELOW market for a BUY, or ABOVE market for a SELL. If set at/near market price, Binance may fill it immediately.">?</span>
+              </label>
+              <input type="number" id="limitPrice" class="input-field" placeholder="Enter limit price" step="0.00000001" tabindex="5">
+              <div class="error-message" id="limitPriceError"></div>
+            </div>
+            <div class="form-group full-width">
+              <label>
+                Time in Force
+                <span class="help-icon" data-tooltip="GTC: stays until filled or cancelled. GTX: post-only (rejects if would fill immediately). GTC is recommended.">?</span>
+              </label>
+              <select id="limitTimeInForce" class="input-field" tabindex="6">
+                <option value="GTC" selected>GTC - Good Till Cancel</option>
+                <option value="GTX">GTX - Post Only (maker only)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Symbol & Basic Params -->
+        <div class="section basic-params-section">
+          <div class="basic-params-grid">
+            <div class="form-group bp-symbol">
+              <label>
+                Symbol
+                <span class="help-icon" data-tooltip="The trading pair being traded, such as BTCUSDT.">?</span>
+              </label>
+              <input type="text" id="symbol" class="input-field" placeholder="BTCUSDT" autocomplete="off" tabindex="1">
+              <div id="symbolSuggestions" class="symbol-suggestions hidden"></div>
+              <div class="error-message" id="symbolError"></div>
+            </div>
+
+            <div class="form-group bp-notional">
+              <label>
+                Notional (USDT)
+                <span class="help-icon" data-tooltip="Total value of the position in USDT, including the effect of leverage.">?</span>
+              </label>
+              <input type="number" id="notional" class="input-field" placeholder="0" min="0" step="0.00000001" tabindex="2">
+              <div class="margin-display" id="marginDisplay">
+                <span class="margin-label">Margin:</span>
+                <strong id="marginAmount">0.00000000 USDT</strong>
+              </div>
+              <div class="error-message" id="notionalError"></div>
+            </div>
+
+            <div class="form-group bp-leverage">
+              <label>
+                Leverage
+                <span class="help-icon" data-tooltip="A multiplier (e.g. 10x) to amplify trading size, gains, and losses.">?</span>
+              </label>
+              <input type="number" id="leverage" class="input-field" placeholder="0" min="1" max="125" step="1" tabindex="3">
+              <div class="error-message" id="leverageError"></div>
+            </div>
+
+            <div class="form-group bp-slippage">
+              <label>
+                Slippage %
+                <span class="help-icon" data-tooltip="Maximum price difference allowed between expected and executed trade price.">?</span>
+              </label>
+              <input type="number" id="slippage" class="input-field" placeholder="0" min="0" max="5" step="0.1" tabindex="4">
+            </div>
+
+            <div class="liquidation-display bp-liquidation" id="liquidationDisplay">
+              <span class="liquidation-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+              <span class="liquidation-text">Liquidation: <strong id="liquidationPct">0.0%</strong></span>
+              <span class="help-icon small" data-tooltip="Liquidation happens when losses are too large and the exchange automatically closes your position. Formula: 100% \u00f7 Leverage = Liquidation %.">?</span>
+            </div>
+
+            <label class="checkbox-label reduce-only-inline bp-reduce-only">
+              <input type="checkbox" id="reduceOnly" tabindex="7">
+              <span>Reduce Only</span>
+              <span class="help-icon" data-tooltip="Ensures an order only reduces or closes a position, never opens a new one.">?</span>
+            </label>
+          </div>
+
+        </div>
+
+        <!-- Collapsible Stop Loss Section -->
+        <div class="section collapsible">
+          <div class="section-header" data-collapse="stopLossContent">
+            <h3>
+              <span class="collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              Stop Loss Configuration
+              <span class="help-icon" data-tooltip="Rules that control how stop loss orders trigger and close positions.">?</span>
+            </h3>
+            <label class="checkbox-label inline">
+              <input type="checkbox" id="enableStopLoss" tabindex="10">
+              <span>Enable</span>
+            </label>
+          </div>
+          
+          <div class="section-content collapsed" id="stopLossContent">
+            <!-- Stop Loss Settings -->
+            <div class="subsection stop-loss-settings">
+              <h4>Stop Loss Settings</h4>
+              <div class="form-row checkboxes">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="goodTillCancel" tabindex="11">
+                  <span>Good Till Cancel (GTC)</span>
+                  <span class="help-icon" data-tooltip="Order remains active until filled or manually cancelled.">?</span>
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="reduceOnlyStop" tabindex="12">
+                  <span>Reduce Only</span>
+                  <span class="help-icon" data-tooltip="Ensures the order only reduces or closes an existing position.">?</span>
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="closeOnTrigger" tabindex="13">
+                  <span>Close on Trigger</span>
+                  <span class="help-icon" data-tooltip="Closes the entire position immediately when the trigger price is hit.">?</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 1. Initial Stop Loss -->
+            <div class="subsection initial-stop-loss-section">
+              <div class="subsection-header">
+                <h4>
+                  Initial Stop Loss
+                  <span class="help-icon" data-tooltip="The stop loss is set when the position is opened.">?</span>
+                </h4>
+                <label class="checkbox-label inline">
+                  <input type="checkbox" id="enableInitialStopLoss" tabindex="14">
+                  <span>Enable</span>
+                </label>
+              </div>
+              <div class="initial-stop-loss-content" id="initialStopLossContent">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label id="initialStopLossLabel">
+                      Stop Loss %
+                      <span class="help-icon" data-tooltip="Stop loss is placed at percentage based ROI%. Divide by leverage for price based movement.">?</span>
+                    </label>
+                    <input type="number" id="initialStopLoss" class="input-field" placeholder="0" min="0" max="100" step="0.1" data-input-type="percentage" tabindex="15">
+                    <div class="leverage-calc" id="initialStopCalc"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Break Even -->
+            <div class="subsection breakeven-section" data-feature-gate="breakevenProtection">
+              <div class="subsection-header">
+                <h4>
+                  Break Even
+                  <span class="help-icon" data-tooltip="Places stop loss at 0%. Trader only pays fees.">?</span>
+                  <span class="feature-lock-badge pro hidden" data-lock-badge aria-label="Pro feature" title="Pro feature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+                </h4>
+                <label class="checkbox-label inline">
+                  <input type="checkbox" id="breakevenProtection" tabindex="16">
+                  <span>Enable</span>
+                </label>
+              </div>
+              <div class="protection-fields hidden" id="breakevenFields">
+                <div class="form-group">
+                  <label id="breakevenTriggerLabel">Trigger (ROI%)
+                    <span class="help-icon" data-tooltip="Trigger percentage based on ROI%. Divide by leverage for price based trigger.">?</span>
+                  </label>
+                  <input type="number" id="breakevenTrigger" class="input-field" placeholder="0" min="0" step="0.01" data-input-type="percentage" tabindex="17">
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Fee Protection -->
+            <div class="subsection fee-protection-section" data-feature-gate="feeProtection">
+              <div class="subsection-header">
+                <h4>
+                  Fee Protection
+                  <span class="help-icon" data-tooltip="Places stop loss at 0.15% price based movement to cover fees.">?</span>
+                  <span class="feature-lock-badge pro hidden" data-lock-badge aria-label="Pro feature" title="Pro feature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+                </h4>
+                <label class="checkbox-label inline">
+                  <input type="checkbox" id="feeProtection" tabindex="18">
+                  <span>Enable</span>
+                </label>
+              </div>
+              <div class="protection-fields hidden" id="feeProtectionFields">
+                <label id="feeProtectionTriggerLabel">
+                  Trigger (ROI%)
+                  <span class="help-icon" data-tooltip="Trigger percentage based on ROI%. Divide by leverage for price based trigger.">?</span>
+                </label>
+                <input type="number" id="feeProtectionTrigger" class="input-field" step="0.1" min="0" placeholder="0" data-input-type="percentage" tabindex="19">
+              </div>
+            </div>
+
+            <!-- 4. Market Stop Levels -->
+            <div class="subsection market-stop-levels-section" data-feature-gate="multiLevelStopLoss">
+              <div class="subsection-header">
+                <h4>
+                  Market Stop Levels (Max 3)
+                  <span class="help-icon" data-tooltip="Three levels of predefined stop levels that close trades automatically at market price.">?</span>
+                  <span class="feature-lock-badge pro hidden" data-lock-badge aria-label="Pro feature" title="Pro feature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+                </h4>
+                <label class="checkbox-label inline">
+                  <input type="checkbox" id="enableMarketStopLevels">
+                  <span>Enable</span>
+                </label>
+              </div>
+              <div class="market-stop-levels-content hidden" id="marketStopLevelsContent">
+                <div id="marketStopLevels">
+                  <!-- Level 1 -->
+                  <div class="stop-level" data-level="1">
+                    <div class="level-header">
+                      <span>Level 1</span>
+                      <button class="remove-level-btn hidden" data-remove="1" aria-label="Remove level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                    </div>
+                    <div class="form-row">
+                      <div class="form-group">
+                        <label class="market-stop-trigger-label">Trigger (ROI%)
+                          <span class="help-icon" data-tooltip="Trigger percentage based on ROI%. Divide by leverage for price based trigger.">?</span>
+                        </label>
+                        <input type="number" class="input-field trigger-pct" placeholder="0" min="0" step="0.1" data-input-type="percentage">
+                      </div>
+                      <div class="form-group">
+                        <label class="market-stop-newstop-label">New Stop Loss (ROI%)
+                          <span class="help-icon" data-tooltip="Places stop loss at percentage based ROI%. Divide by leverage for price based movement.">?</span>
+                        </label>
+                        <input type="number" class="input-field new-stop-pct" placeholder="0" min="0" step="0.1" data-input-type="percentage">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <button class="add-level-btn" id="addMarketStopLevel"><span class="add-level-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>Add Level (Max 3)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Collapsible Trailing Stop Section -->
+        <div class="section collapsible" data-feature-gate="trailingStop">
+          <div class="section-header" data-collapse="trailingStopContent">
+            <h3>
+              <span class="collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              Trailing Stop Loss (Max 3 Levels)
+              <span class="help-icon" data-tooltip="A moving stop loss that follows price as it moves in your favor.">?</span>
+              <span class="feature-lock-badge pro hidden" data-lock-badge aria-label="Pro feature" title="Pro feature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+            </h3>
+            <label class="checkbox-label inline">
+              <input type="checkbox" id="enableTrailingStop">
+              <span>Enable</span>
+            </label>
+          </div>
+          
+          <div class="section-content collapsed" id="trailingStopContent">
+            <div class="subsection">
+              <h4>Trailing Stop Levels</h4>
+              
+              <div id="trailingStopLevels">
+                <!-- Level 1 -->
+                <div class="trailing-level" data-level="1">
+                  <div class="level-header">
+                    <span>Level 1</span>
+                    <button class="remove-level-btn hidden" data-remove="1" aria-label="Remove level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label class="trailing-activation-label">
+                        Trigger (ROI%)
+                        <span class="help-icon" data-tooltip="Trigger percentage based on ROI%. Divide by leverage for price based trigger.">?</span>
+                      </label>
+                      <input type="number" class="input-field profit-pct" placeholder="0" min="0" step="0.1" data-input-type="percentage">
+                    </div>
+                    <div class="form-group">
+                      <label class="trailing-callback-label">
+                        Callback Rate %
+                        <span class="help-icon" data-tooltip="Percentage a trade can reverse from the peak before closing. Price Based Percent, Min 0.1%.">?</span>
+                      </label>
+                      <input type="number" class="input-field callback-rate" placeholder="0" min="0" max="5" step="0.1" data-input-type="percentage">
+                      <div class="error-message callback-error"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="add-level-btn" id="addTrailingLevel"><span class="add-level-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>Add Level</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Take Profit Section -->
+        <div class="section collapsible" data-feature-gate-multi-tp>
+          <div class="section-header" data-collapse="takeProfitContent">
+            <h3>
+              <span class="collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              Take Profit
+              <span class="tp-level-hint" id="tpLevelHint">(Max 3 Levels)</span>
+              <span class="help-icon" data-tooltip="Automatically closes a trade when a target profit price is reached. Without a subscription you get a single TP level. Pro and Premium unlock up to 3.">?</span>
+              <span class="feature-lock-badge pro hidden" data-lock-badge-multi-tp aria-label="Pro feature" title="Pro for multi-level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+            </h3>
+            <label class="checkbox-label inline">
+              <input type="checkbox" id="enableTakeProfit">
+              <span>Enable</span>
+            </label>
+          </div>
+          
+          <div class="section-content collapsed" id="takeProfitContent">
+            <div class="tp-total-display" id="tpTotalDisplay">
+              <span>Total Close: <strong id="tpTotalPct">100%</strong></span>
+              <span class="tp-status valid" id="tpStatus" aria-label="Valid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>
+            </div>
+            
+            <div id="takeProfitLevels">
+              <div class="tp-level" data-level="1">
+                <div class="level-header">
+                  <span>Level 1</span>
+                  <button class="remove-level-btn hidden" data-remove="1" aria-label="Remove level"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="tp-target-label">Trigger (ROI%)
+                      <span class="help-icon" data-tooltip="Trigger percentage based on ROI%. Divide by leverage for price based trigger.">?</span>
+                    </label>
+                    <input type="number" class="input-field tp-target" placeholder="0" min="0" step="0.1" data-input-type="percentage">
+                  </div>
+                  <div class="form-group">
+                    <label>Close %<span class="help-icon" data-tooltip="Percentage of position closed at Take Profit Trigger">?</span></label>
+                    <input type="number" class="input-field tp-close-pct" placeholder="0" min="0" max="100" step="1">
+                  </div>
+                </div>
+              </div>
+            </div>
+            <button class="add-level-btn" id="addTakeProfitLevel"><span class="add-level-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>Add Level (Max 3)</button>
+          </div>
+        </div>
+
+        <!-- Presets & backup: intentional order is (1) core symbol & size,
+             (2) full risk stack (stop / trail / take profit), (3) snapshot the
+             finished recipe or move configs between machines, (4) only then
+             primary execution (BUY/SELL). That keeps "save defaults" mentally
+             adjacent to "I have finished tuning TP/SL" and separates backup
+             from accidental taps on market buttons. -->
+        <div class="trade-utilities">
+          <h4 class="trade-utilities-heading">Presets &amp; backup</h4>
+          <div class="trade-utilities-rows">
+            <div class="trade-utilities-grid-row">
+              <button class="btn btn-save-default" id="saveDefaultBtn" tabindex="55" type="button">
+                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>
+                Save default
+              </button>
+              <button class="btn btn-load-default" id="loadDefaultBtn" tabindex="56" type="button">
+                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
+                Load default
+              </button>
+            </div>
+            <div class="trade-utilities-grid-row" data-feature-gate="importExportConfig">
+              <button class="btn btn-config-io" id="exportConfigBtn" type="button">
+                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+                Export
+                <span class="feature-lock-badge pro hidden" data-lock-badge aria-label="Pro feature" title="Pro feature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+              </button>
+              <button class="btn btn-config-io" id="importConfigBtn" type="button">
+                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+                Import
+                <span class="feature-lock-badge pro hidden" data-lock-badge aria-label="Pro feature" title="Pro feature"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span class="lock-label">PRO</span></span>
+              </button>
+            </div>
+          </div>
+          <input type="file" id="importConfigFile" accept=".json" style="display: none;">
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+          <button class="btn btn-long" id="buyLongBtn" tabindex="50">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 15 12 9 18 15"/></svg></span>
+            BUY / LONG
+          </button>
+          <button class="btn btn-short" id="sellShortBtn" tabindex="51">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+            SELL / SHORT
+          </button>
+        </div>
+        
+        <!-- Close Limit Orders Buttons -->
+        <div class="action-buttons secondary">
+          <button class="btn btn-close-limit-long" id="closeLimitLongBtn" tabindex="52">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+            Cancel LONG Limits
+          </button>
+          <button class="btn btn-close-limit-short" id="closeLimitShortBtn" tabindex="53">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span>
+            Cancel SHORT Limits
+          </button>
+        </div>
+        
+        <div class="action-buttons secondary">
+          <button class="btn btn-close-all" id="closeAllBtn" tabindex="54">Close ALL (Positions, Orders, Stops)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Accounts Tab Content -->
+    <div class="tab-content" id="accountsTab">
+      <div class="accounts-panel">
+
+        <!-- Trading Mode Quick Switch -->
+        <div class="trading-mode-switcher" id="tradingModeSwitcher">
+          <div class="mode-switcher-left">
+            <span class="mode-switcher-label">TRADING MODE</span>
+            <span class="help-icon mode-help" data-tooltip="Paper = Practice with fake money (Testnet). Live = Real trading with real money (requires an active subscription).">?</span>
+          </div>
+          <div class="mode-pills">
+            <button class="mode-pill" id="modePaperBtn" data-mode="paper">
+              <span class="mode-indicator"></span>
+              <span class="mode-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span>
+              Paper
+            </button>
+            <button class="mode-pill" id="modeLiveBtn" data-mode="live">
+              <span class="mode-indicator"></span>
+              <span class="mode-pill-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+              Live
+            </button>
+          </div>
+        </div>
+        
+        <!-- Current Mode Display -->
+        <div class="current-mode-display" id="currentModeDisplay">
+          <span class="current-mode-text">Currently trading in: <strong id="currentModeLabel">PAPER</strong> mode</span>
+        </div>
+
+        <div class="accounts-trade-shortcut" role="navigation" aria-label="Quick navigation">
+          <button type="button" class="btn btn-trade-shortcut" id="jumpToTradeTabBtn" title="Return to orders, stops, and execution">
+            <span class="btn-trade-shortcut-chev" aria-hidden="true">←</span>
+            <span>Trade</span>
+            <span class="btn-trade-shortcut-sub">Orders &amp; tools</span>
+          </button>
+        </div>
+
+        <!-- Shown after a successful profile / keys save; dismissed or cleared when user picks a next step (see popup.js). -->
+        <div id="btepProfileSavedNextBanner" class="btep-next-banner hidden" role="region" aria-label="Next steps after saving">
+          <div class="btep-next-banner__inner">
+            <p class="btep-next-banner__text" id="btepProfileSavedNextBannerText"></p>
+            <div class="btep-next-banner__actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btepNextBannerTradeBtn">Go to Trade</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btepNextBannerAddBtn">Add another profile</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btepNextBannerDismissBtn">Dismiss</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Accordion IA + UX spec: ACCOUNTS_SETUP_UX in js/popup.js (defaults, plan gates, scroll targets, QA matrix). -->
+        <!-- Trading profiles: no default open in HTML — switchTab() opens accordions for empty state or deep-link only. -->
+        <details class="setup-accordion" id="acc-profiles">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">Trading profiles</span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead" id="acc-profiles-lead">Set main on one profile, enable who trades, open logs or tickets.</span>
+          </summary>
+          <div class="setup-accordion__panel">
+        <div class="section" id="multiAccountSection">
+          <h3>Trading Profiles</h3>
+          <p class="section-info" id="accountSelectionInfo">Use Set main on one profile. Toggle ON or OFF to enable trading.</p>
+          
+          <!-- Plan & Notifications Row -->
+          <div class="plan-notification-row">
+            <div class="plan-indicator" id="planIndicator">
+              <span class="plan-badge free" id="currentPlanBadge">No Plan</span>
+              <p class="plan-row-subtitle" id="planRowSubtitle">Paper &amp; testnet are always available. Subscribe for live trading and multi-account tools.</p>
+            </div>
+            <div class="icon-buttons-row" role="toolbar" aria-label="Activity and notifications">
+              <button class="logs-btn" id="logsBellBtn" type="button" title="Activity logs — trade and account events">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                  <line x1="10" y1="9" x2="8" y2="9"/>
+                </svg>
+                <span class="logs-badge hidden" id="logsBadge">0</span>
+              </button>
+              <button class="notification-bell-btn" id="notificationBellBtn" type="button" title="Support notifications and tickets">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                <span class="notification-badge hidden" id="notificationBadge">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Unified Profiles List -->
+          <div class="profiles-list" id="profilesList">
+            <!-- Populated by JS -->
+            <div class="empty-profiles">
+              <p>No profiles yet. Open <strong>Setup</strong> below, then <strong>API keys &amp; profiles</strong>, to add keys.</p>
+            </div>
+          </div>
+
+          <!-- Multi-account upgrade prompt -->
+          <div class="multi-account-upgrade hidden" id="multiAccountUpgrade">
+            <p>Upgrade to <strong>Premium</strong> to execute trades on up to 5 accounts simultaneously.</p>
+            <button class="btn btn-primary" id="upgradeMultiBtn">Upgrade to Premium - <span id="premiumPriceMulti">$79</span>/mo</button>
+          </div>
+
+          <!-- Manage in Dashboard Button -->
+          <div class="dashboard-link-section">
+            <button class="btn btn-secondary btn-full" id="openDashboardBtn" type="button">
+              <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 5 6 3 6 3 20 5 20 5 14"/><path d="M5 9h3.5a3.5 3.5 0 0 1 0 7H5"/><path d="M12 3v18"/><path d="M19 3v2"/><path d="M19 7v2"/><path d="M19 11v2"/><path d="M19 15v2"/><path d="M19 19v2"/></svg></span>
+              Open keys &amp; setup below
+            </button>
+            <button class="btn btn-primary btn-full" id="refreshProfilesBtn" style="margin-top:8px">
+              <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg></span>
+              Refresh Profiles
+            </button>
+          </div>
+        </div>
+          </div>
+        </details>
+
+        <div class="accounts-copy-section-rule" aria-hidden="true"></div>
+
+        <!-- Copy Trading (Premium) — plan-gated via data-feature-gate -->
+        <details class="setup-accordion" id="acc-copy" data-feature-gate="copyTrading">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">Copy trading <span class="copy-premium-badge" aria-label="Premium plan">PREMIUM</span></span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead">Mirror the main account to followers in one tap. Requires Premium.</span>
+            <span class="feature-lock-badge hidden" data-lock-badge aria-hidden="true">Locked</span>
+          </summary>
+          <div class="setup-accordion__panel">
+        <div class="section" id="copyTradingSection">
+          <p class="section-info">Every trade fires simultaneously on all selected accounts. Select multiple accounts above.</p>
+          <div id="copyTradingStatus">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+          </div>
+        </details>
+
+        <!-- Live Trading Disclaimer (accounts tab) -->
+        <details class="setup-accordion" id="acc-disclaimer-live">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">Disclaimer &amp; live acceptance</span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead">Shown when you enable live on this tab. Read before accepting risk.</span>
+          </summary>
+          <div class="setup-accordion__panel">
+        <div class="section hidden" id="liveDisclaimerSection">
+          <div class="disclaimer-box disclaimer-checklist">
+            <h4 class="disclaimer-heading"><span class="disclaimer-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>DISCLAIMER</h4>
+            <p class="disclaimer-text">I understand that trading cryptocurrency involves substantial risk of loss. I acknowledge that Profie is not liable for any financial losses, failed executions, or market movements. I accept full responsibility for my trading decisions and confirm that I am legally permitted to trade in my jurisdiction.</p>
+            
+            <div class="disclaimer-warning">
+              <strong><span class="inline-warn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>API Security Warning:</strong> When adding API's, do not share your API's with anyone or your IP Address. Profie is not responsible for who you give your API's to for copy trading. If you suspect someone has your API's that should not, contact Binance customer support on the best course of action.
+            </div>
+
+            <div class="disclaimer-section">
+              <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1" ry="1"/><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg></span>API DISCLAIMER</h5>
+              <ul style="list-style: none; padding: 0; margin: 0;">
+                <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                  <span style="color: #3b82f6; margin-right: 8px;">•</span> Each account can create up to 30 API Keys
+                </li>
+                <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                  <span style="color: #3b82f6; margin-right: 8px;">•</span> Do not disclose your API Key, Secret Key (HMAC) or Private Key. Treat them like passwords.
+                </li>
+                <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                  <span style="color: #3b82f6; margin-right: 8px;">•</span> Restrict access to trusted IPs only for account security
+                </li>
+                <li style="padding: 6px 0;">
+                  <span style="color: #3b82f6; margin-right: 8px;">•</span> KYC must be completed to create an API Key
+                </li>
+              </ul>
+            </div>
+
+            <div class="disclaimer-final">
+              <label class="checkbox-label disclaimer-checkbox final-accept">
+                <input type="checkbox" id="acceptDisclaimerAccounts">
+                <span>I have read and understood all the above requirements</span>
+              </label>
+              <button class="btn btn-danger" id="acceptRiskBtnAccounts" disabled>Accept Risk & Enable Live Trading</button>
+            </div>
+          </div>
+        </div>
+          </div>
+        </details>
+
+      <div class="merged-setup-stack" id="settingsTab">
+        <div class="merged-setup-divider" role="separator" aria-labelledby="mergedSetupHeading">
+          <h3 class="merged-setup-heading" id="mergedSetupHeading">Setup</h3>
+          <p class="merged-setup-lead">Keys, plan, guides, and help — matches the profiles above.</p>
+        </div>
+        <div class="settings-panel">
+        <details class="setup-accordion" id="acc-api-profile">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">API keys &amp; profiles</span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead">Paper/live toggle, keys, test connection, saved on this device.</span>
+          </summary>
+          <div class="setup-accordion__panel">
+        <!-- Account Connection Section -->
+        <div class="section setup-section">
+          <h3 class="section-heading visually-hidden">
+            <span class="section-heading-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 5 6 3 6 3 20 5 20 5 14"/><path d="M5 9h3.5a3.5 3.5 0 0 1 0 7H5"/><path d="M12 3v18"/><path d="M19 3v2"/><path d="M19 7v2"/><path d="M19 11v2"/><path d="M19 15v2"/><path d="M19 19v2"/></svg>
+            </span>
+            API Connection
+          </h3>
+          
+          <!-- Account Toggle -->
+          <div class="account-toggle">
+            <div class="toggle-switch large">
+              <button class="toggle-option active" data-value="testnet" id="testnetToggle">Paper Trading</button>
+              <button class="toggle-option" data-value="live" id="liveToggle">
+                Live Trading
+              </button>
+            </div>
+          </div>
+
+          <!-- Disclaimer (shown for live trading) -->
+          <div class="disclaimer hidden" id="liveDisclaimer">
+            <div class="disclaimer-box disclaimer-checklist">
+              <!-- Collapsed header (shown when already accepted) -->
+              <div class="disclaimer-header-collapsed hidden" id="disclaimerCollapsedHeader" style="cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 12px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 8px; margin-bottom: 12px;">
+                <span class="disclaimer-accepted-label" style="color: #22c55e; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  Disclaimer Accepted
+                </span>
+                <span id="disclaimerArrow" style="color: var(--text-secondary); display: inline-flex; align-items: center; transition: transform 0.2s ease;" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="9 18 15 12 9 6"/></svg></span>
+              </div>
+              
+              <!-- Full disclaimer content (hidden when collapsed) -->
+              <div id="disclaimerFullContent">
+                <h4 class="disclaimer-heading"><span class="disclaimer-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>DISCLAIMER</h4>
+                <p class="disclaimer-text">I understand that trading cryptocurrency involves substantial risk of loss. I acknowledge that Profie is not liable for any financial losses, failed executions, or market movements. I accept full responsibility for my trading decisions and confirm that I am legally permitted to trade in my jurisdiction.</p>
+                
+                <div class="disclaimer-warning">
+                  <strong><span class="inline-warn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>API Security Warning:</strong> When adding API's, do not share your API's with anyone or your IP Address. Profie is not responsible for who you give your API's to for copy trading. If you suspect someone has your API's that should not, contact Binance customer support on the best course of action.
+                </div>
+                
+                <p class="disclaimer-legal">The definitions below describe how Profie interacts with Binance for informational purposes only and are not legal, financial, or technical advice. They do not replace Binance's official documentation, terms of service, or policies. Binance's features and rules may change; if any discrepancy exists, Binance's official resources govern. For assistance, contact Binance customer support. Use Profie at your own risk. All trades occur in real time; stop-loss and activation values are intended to be as accurate as possible. For further details, consult Binance's official documentation.</p>
+
+                <div class="disclaimer-section">
+                  <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1" ry="1"/><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg></span>API DISCLAIMER</h5>
+                  <ul style="list-style: none; padding: 0; margin: 0;">
+                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <span style="color: #3b82f6; margin-right: 8px;">•</span> Each account can create up to 30 API Keys
+                    </li>
+                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <span style="color: #3b82f6; margin-right: 8px;">•</span> Do not disclose your API Key, Secret Key (HMAC) or Private Key (Ed25519, RSA) to anyone. Treat them like your passwords.
+                    </li>
+                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <span style="color: #3b82f6; margin-right: 8px;">•</span> It is recommended to restrict access to trusted IPs only to increase your account security
+                    </li>
+                    <li style="padding: 6px 0;">
+                      <span style="color: #3b82f6; margin-right: 8px;">•</span> You will not be able to create an API Key if KYC is not completed
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="disclaimer-section">
+                  <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon neutral" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>API INSTRUCTIONS</h5>
+                  
+                  <div class="instruction-block">
+                    <strong>Binance Demo (Testnet): Spot</strong>
+                    <ol>
+                      <li>Go to <a href="https://testnet.binance.vision/" target="_blank">testnet.binance.vision</a> → Sign up</li>
+                      <li>Login → API Management → Create API key (name it)</li>
+                      <li>Copy API Key + Secret immediately</li>
+                      <li>Set permissions (Spot/read-write) and optional IP whitelist</li>
+                      <li>Use testnet base URL from docs to call APIs</li>
+                    </ol>
+                  </div>
+
+                  <div class="instruction-block">
+                    <strong>Binance Demo (Testnet): Futures</strong>
+                    <ol>
+                      <li>Go to <a href="https://testnet.binancefuture.com/" target="_blank">testnet.binancefuture.com</a> → Sign up</li>
+                      <li>API Management → Create key → copy Key+Secret</li>
+                      <li>Enable Futures permission, set IP whitelist, use futures testnet endpoints</li>
+                    </ol>
+                  </div>
+
+                  <div class="instruction-block">
+                    <strong>Binance Live (Production)</strong>
+                    <ol>
+                      <li>Go to <a href="https://www.binance.com/" target="_blank">binance.com</a> → register + complete KYC + enable 2FA</li>
+                      <li>Profile → API Management → Create API key. Verify (2FA/email)</li>
+                      <li>Copy Secret once shown. Set permissions (enable trading as needed), avoid enabling withdrawals, whitelist IPs</li>
+                      <li>Use production API base URLs and test small trades</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <div class="disclaimer-section">
+                  <h5 class="disclaimer-subheading"><span class="disclaimer-subheading-icon good" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>SELECT OPTIONS (When Creating API)</h5>
+                  <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 8px;">Make sure to enable these permissions when creating your API key on Binance:</p>
+                  <ul class="api-options-list" style="list-style: none; padding: 0; margin: 0;">
+                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
+                      <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Reading
+                    </li>
+                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
+                      <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Futures
+                    </li>
+                    <li style="padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center;">
+                      <span class="api-option-check" aria-hidden="true" style="color: #22c55e; margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg></span> Enable Spot and Margin Trading
+                    </li>
+                    <li style="padding: 6px 0; color: #f59e0b; display: flex; align-items: center;">
+                      <span class="inline-warn-icon" aria-hidden="true" style="margin-right: 8px; display: inline-flex;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span> Restrict Access to Trusted IPs Only <em>(Recommended)</em>
+                    </li>
+                  </ul>
+                </div>
+
+
+
+                <div class="disclaimer-final" id="disclaimerFinalSection">
+                  <p class="disclaimer-save-gate-note" id="disclaimerSaveGateNote">
+                    <strong>Live profiles only save after you accept this disclaimer.</strong>
+                    If you close Setup or switch to paper without accepting, your live API keys are not stored.
+                  </p>
+                  <label class="checkbox-label disclaimer-checkbox final-accept">
+                    <input type="checkbox" id="acceptDisclaimer">
+                    <span>I have read, understood, and completed all the above requirements</span>
+                  </label>
+                  <div class="checklist-progress">
+                    <span id="checklistProgress">0</span>/<span id="checklistTotal">1</span> items checked
+                  </div>
+                  <div class="disclaimer-final-actions">
+                    <button class="btn btn-danger" id="acceptRiskBtn" disabled>Accept Risk & Enable Live Trading</button>
+                    <button type="button" class="btn btn-secondary" id="declineLiveSaveBtn">Not now — don&apos;t save live profile</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Add Profile Form. Update-keys is a separate modal popup
+               (see #updateKeysModal below) so this form now only ever
+               handles creating new profiles — no mode switching, no
+               re-wording at runtime. -->
+          <div class="profile-form-section" id="setupProfileForm">
+            <h4 class="section-subheading" id="setupProfileFormHeading">
+              <span class="section-heading-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+              Add New Profile
+            </h4>
+            <div class="form-group">
+              <label>Profile Name</label>
+              <input type="text" id="setupProfileName" class="input-field" placeholder="e.g., Main Account, Scalping Bot" maxlength="30">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Account Type</label>
+                <div class="toggle-switch">
+                  <button class="toggle-option active" data-value="testnet" id="setupProfileTestnetBtn">Paper</button>
+                  <button class="toggle-option" data-value="live" id="setupProfileLiveBtn" type="button">
+                    Live
+                  </button>
+                </div>
+                <input type="hidden" id="setupProfileType" value="testnet">
+                <p id="setupLiveSlotsHint" class="setup-live-slots-hint hidden" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+
+            <p class="form-hint" style="font-size:11px;color:var(--text-secondary);margin:0 0 10px;line-height:1.45">Only add keys for accounts you own or are authorized to trade; the same Binance identity cannot be added twice. <strong>Paper:</strong> use API keys from <a href="https://testnet.binancefuture.com/" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> (futures) or <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> (spot) — not demo.binance.com or live binance.com keys.</p>
+
+            <div class="form-group">
+              <label>API Key</label>
+              <div class="input-with-toggle">
+                <input type="password" id="setupProfileApiKey" class="input-field" placeholder="Enter your Binance API Key">
+                <button class="toggle-visibility" data-target="setupProfileApiKey" type="button" aria-label="Show or hide API key">
+                  <svg class="eye-icon eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="eye-icon eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a19.8 19.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Secret Key</label>
+              <div class="input-with-toggle">
+                <input type="password" id="setupProfileSecretKey" class="input-field" placeholder="Enter your Binance Secret Key">
+                <button class="toggle-visibility" data-target="setupProfileSecretKey" type="button" aria-label="Show or hide secret key">
+                  <svg class="eye-icon eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="eye-icon eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a19.8 19.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="profile-form-actions">
+              <button class="btn btn-secondary" id="setupTestConnectionBtn">Test Connection</button>
+              <button class="btn btn-primary" id="setupSaveProfileBtn" disabled>Save Profile</button>
+            </div>
+            <div id="setupConnectionTestResult" class="hidden" style="margin-top:8px;padding:8px;border-radius:6px;font-size:12px;"></div>
+            <div id="setupSaveHint" class="save-hint"><span class="save-hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>You must test the connection before saving.</div>
+            <div class="profile-error hidden" id="setupProfileError" role="alert" aria-live="assertive"></div>
+            <div class="profile-success hidden" id="setupProfileSuccess"></div>
+          </div>
+
+          <!-- Saved Profiles Summary -->
+          <div class="saved-profiles-summary">
+            <h4 class="section-subheading">
+              <span class="section-heading-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" ry="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </span>
+              Saved Profiles <span class="profile-count" id="setupProfileCount">(0 paper · 0 live)</span>
+            </h4>
+            <div class="profiles-mini-list" id="setupProfilesList">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+          </div>
+        </details>
+
+        <!-- Subscription Section -->
+        <div class="section setup-section" id="subscriptionSection">
+          <h3 class="section-heading visually-hidden" id="subscriptionHeading">Subscription &amp; billing</h3>
+
+          <details class="setup-accordion" id="acc-plans">
+            <summary class="setup-accordion__summary">
+              <span class="setup-accordion__summary-main">
+                <span class="setup-accordion__title">Plans &amp; subscription status</span>
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
+              <span class="setup-accordion__lead">Your current plan, limits, and upgrade options — same view on Free, Pro, and Premium.</span>
+            </summary>
+            <div class="setup-accordion__panel">
+          <div class="subscription-status" id="subscriptionStatus">
+            <div class="plan-badge free">No Plan</div>
+            <p>You have no active subscription. Paper trading is available for evaluating the extension. Subscribe to unlock live trading, real-time monitoring, and advanced risk controls.</p>
+          </div>
+
+          <div class="subscription-plans">
+            <div class="plan-card" data-plan-card="pro">
+              <div class="current-ribbon hidden" data-current-ribbon>Current</div>
+              <h4>Pro</h4>
+              <div class="price"><span id="proPriceDisplay">$29</span><span>/mo</span></div>
+              <ul>
+                <li>1 Live + 5 Paper accounts</li>
+                <li>Real-time position monitor</li>
+                <li>Breakeven &amp; Fee protection</li>
+                <li>Trailing stop (3 levels)</li>
+                <li>Multi-level SL &amp; TP</li>
+                <li>Import / Export config</li>
+                <li>Email support</li>
+              </ul>
+              <button class="btn btn-primary" id="subscribeMonthly">Get Pro</button>
+            </div>
+            <div class="plan-card featured" data-plan-card="premium">
+              <div class="popular-badge">Best Value</div>
+              <div class="current-ribbon hidden" data-current-ribbon>Current</div>
+              <h4>Premium</h4>
+              <div class="price"><span id="premiumPriceDisplay">$79</span><span>/mo</span></div>
+              <ul>
+                <li>Everything in Pro</li>
+                <li>5 Live + 5 Paper accounts</li>
+                <li>Simultaneous multi-account</li>
+                <li>Copy trading</li>
+                <li>Advanced analytics</li>
+                <li>Priority support</li>
+                <li>API access</li>
+              </ul>
+              <button class="btn btn-primary" id="subscribePremium">Get Premium</button>
+            </div>
+          </div>
+            </div>
+          </details>
+
+          <details class="setup-accordion" id="acc-billing">
+            <summary class="setup-accordion__summary">
+              <span class="setup-accordion__summary-main">
+                <span class="setup-accordion__title">Billing &amp; payment method</span>
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
+              <span class="setup-accordion__lead">Stripe Customer Portal: card, invoices, upgrade, downgrade, or cancel when you have an active subscription.</span>
+            </summary>
+            <div class="setup-accordion__panel">
+          <!-- Manage / change plan via Stripe Billing Portal. Always rendered; disabled for users
+               without an active subscription so they can always see how to manage billing. -->
+          <div class="manage-subscription-row" id="manageSubscriptionRow">
+            <button class="btn btn-secondary btn-full" id="manageSubBtn" disabled>
+              <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" ry="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span> Manage / Change Plan
+            </button>
+            <p class="manage-sub-hint" id="manageSubHint">
+              Subscribe under <strong>Plans &amp; subscription status</strong> above to unlock the Stripe billing portal (upgrade, downgrade, update payment, or cancel).
+            </p>
+          </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Instructions vs definitions: split accordions (modals unchanged) -->
+        <div class="section setup-section instructions-split">
+          <details class="setup-accordion" id="acc-instructions">
+            <summary class="setup-accordion__summary">
+              <span class="setup-accordion__summary-main">
+                <span class="setup-accordion__title">Setup instructions</span>
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
+              <span class="setup-accordion__lead">Paper and live Binance guides open in a focused window so you do not lose your place.</span>
+            </summary>
+            <div class="setup-accordion__panel">
+          <p class="section-sub">Pick a guide. Each opens as a focused popup.</p>
+
+          <div class="instruction-launchers">
+            <button type="button" class="instruction-launcher" data-open-instruction="paper" aria-haspopup="dialog" aria-controls="paperInstructionsModal">
+              <span class="instruction-launcher-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
+              </span>
+              <span class="instruction-launcher-body">
+                <span class="instruction-launcher-title">Paper Trading</span>
+                <span class="instruction-launcher-desc">Connect a free Binance testnet account for practice trading with virtual funds.</span>
+              </span>
+              <span class="instruction-launcher-chev" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+
+            <button type="button" class="instruction-launcher" data-open-instruction="live" aria-haspopup="dialog" aria-controls="liveInstructionsModal">
+              <span class="instruction-launcher-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <span class="instruction-launcher-body">
+                <span class="instruction-launcher-title">Live Trading</span>
+                <span class="instruction-launcher-desc">Create Binance API keys for real trades. Includes security tips and 2FA steps.</span>
+              </span>
+              <span class="instruction-launcher-chev" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+          </div>
+            </div>
+          </details>
+
+          <details class="setup-accordion" id="acc-definitions">
+            <summary class="setup-accordion__summary">
+              <span class="setup-accordion__summary-main">
+                <span class="setup-accordion__title">Field definitions</span>
+                <span class="setup-accordion__chev" aria-hidden="true"></span>
+              </span>
+              <span class="setup-accordion__lead">What each control in Trade means — opens the glossary modal.</span>
+            </summary>
+            <div class="setup-accordion__panel">
+          <div class="instruction-launchers instruction-launchers--single">
+            <button type="button" class="instruction-launcher" data-open-instruction="params" aria-haspopup="dialog" aria-controls="paramsInstructionsModal">
+              <span class="instruction-launcher-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </span>
+              <span class="instruction-launcher-body">
+                <span class="instruction-launcher-title">Profile definitions</span>
+                <span class="instruction-launcher-desc">What each trading field means (leverage, stops, callback rate, and more).</span>
+              </span>
+              <span class="instruction-launcher-chev" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+          </div>
+            </div>
+          </details>
+        </div>
+
+        <details class="setup-accordion" id="acc-help-support">
+          <summary class="setup-accordion__summary">
+            <span class="setup-accordion__summary-main">
+              <span class="setup-accordion__title">Help, support &amp; account</span>
+              <span class="setup-accordion__chev" aria-hidden="true"></span>
+            </span>
+            <span class="setup-accordion__lead">Feedback, reset local settings, and support email from branding. Use Sign out at the bottom of Setup when finished.</span>
+          </summary>
+          <div class="setup-accordion__panel">
+        <div class="section setup-section preferences-section">
+          <h3 class="section-heading visually-hidden">Account</h3>
+
+          <div class="config-io-section">
+            <div class="config-io-buttons">
+              <button class="btn btn-config-io" id="helpFeedbackBtn" title="Help and feedback">
+                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                Help and Feedback
+              </button>
+              <button class="btn btn-config-io btn-danger-soft" id="resetAllSettingsBtn">
+                <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+                Reset All Settings
+              </button>
+            </div>
+          </div>
+        </div>
+          </div>
+        </details>
+
+        <div class="setup-footer-signout" role="navigation" aria-label="Sign out">
+          <button type="button" class="btn setup-footer-signout__btn" id="setupFooterSignOutBtn" data-btep-sign-out="1" title="Sign out of Profie on this device">
+            <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>
+            Sign out
+          </button>
+        </div>
+      </div>
+      </div>
+      </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay hidden" id="loadingOverlay">
+      <div class="loader"></div>
+      <span>Executing...</span>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer" role="region" aria-label="Notifications" aria-live="polite" aria-relevant="additions text"></div>
+
+    <!-- Setup Instruction Modals
+         Three focused popups replacing the old inline instruction tabs. Each
+         has a close button in the top-left (explicit user request) and scrolls
+         internally so the Setup tab itself stays short. Opened by the three
+         .instruction-launcher buttons in the Setup tab. Closed by: the close
+         button, ESC, or a click on the dimmed backdrop. -->
+
+    <!-- Update API Keys modal.
+         Reuses the shared .setup-modal shell so the visual language matches
+         the Setup Instructions popups (top-left close, consistent body
+         padding). This modal is dedicated to editing an existing profile's
+         API credentials — the "Add New Profile" form on the Setup tab
+         stays untouched. -->
+    <div class="setup-modal hidden" id="updateKeysModal" role="dialog" aria-modal="true" aria-labelledby="updateKeysTitle">
+      <div class="setup-modal-backdrop" data-close-setup-modal></div>
+      <div class="setup-modal-content">
+        <div class="setup-modal-header">
+          <button class="setup-modal-close" type="button" data-close-setup-modal aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <h3 class="setup-modal-title setup-modal-title--with-icon" id="updateKeysTitle">
+            <svg class="setup-modal-title-key-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="16" r="3.5"/><path d="M10.5 14.5 19 6"/><path d="M16.5 8.5 20 5"/><path d="M18.5 6.5 22 3"/></svg>
+            Update API Keys
+          </h3>
+        </div>
+        <div class="setup-modal-body">
+          <!-- Target profile summary -->
+          <div class="update-keys-target" id="updateKeysTarget">
+            <span class="update-keys-target-avatar" id="updateKeysAvatar" aria-hidden="true">A</span>
+            <div class="update-keys-target-text">
+              <span class="update-keys-target-name" id="updateKeysProfileName">Profile</span>
+              <span class="update-keys-target-type" id="updateKeysProfileType">Paper</span>
+            </div>
+          </div>
+
+          <p class="setup-modal-lead">Paste the new API Key and Secret Key, test the connection, then save. Your existing trade history and settings remain unchanged.</p>
+          <p class="form-hint" style="font-size:11px;color:var(--text-secondary);margin:-6px 0 12px;line-height:1.45">Use keys only for accounts you own or are authorized to trade; duplicate Binance identities are blocked.</p>
+
+          <div class="form-group">
+            <label for="updateKeysApiKey">New API Key</label>
+            <div class="input-with-toggle">
+              <input type="password" id="updateKeysApiKey" class="input-field" placeholder="Enter new API Key" autocomplete="off" spellcheck="false">
+              <button class="toggle-visibility" data-target="updateKeysApiKey" type="button" aria-label="Show or hide API key">
+                <svg class="eye-icon eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-icon eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a19.8 19.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="updateKeysSecretKey">New Secret Key</label>
+            <div class="input-with-toggle">
+              <input type="password" id="updateKeysSecretKey" class="input-field" placeholder="Enter new Secret Key" autocomplete="off" spellcheck="false">
+              <button class="toggle-visibility" data-target="updateKeysSecretKey" type="button" aria-label="Show or hide secret key">
+                <svg class="eye-icon eye-show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="eye-icon eye-hide hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a19.8 19.8 0 0 1-2.16 3.19"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="profile-form-actions">
+            <button class="btn btn-secondary" id="updateKeysTestBtn" type="button">Test Connection</button>
+            <button class="btn btn-primary" id="updateKeysSaveBtn" type="button" disabled>Update Keys</button>
+          </div>
+
+          <div id="updateKeysTestResult" class="hidden" style="margin-top:8px;padding:8px;border-radius:6px;font-size:12px;"></div>
+
+          <div class="save-hint" id="updateKeysSaveHint">
+            <span class="save-hint-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+            Test the connection before saving.
+          </div>
+
+          <div class="profile-error hidden" id="updateKeysError" role="alert" aria-live="assertive"></div>
+          <div class="profile-success hidden" id="updateKeysSuccess"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paper Trading instructions -->
+    <div class="setup-modal hidden" id="paperInstructionsModal" role="dialog" aria-modal="true" aria-labelledby="paperInstructionsTitle">
+      <div class="setup-modal-backdrop" data-close-setup-modal></div>
+      <div class="setup-modal-content">
+        <div class="setup-modal-header">
+          <button class="setup-modal-close" type="button" data-close-setup-modal aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <h3 class="setup-modal-title" id="paperInstructionsTitle">Paper Trading Setup</h3>
+        </div>
+        <div class="setup-modal-body">
+          <p class="setup-modal-lead">Connect a free Binance demo (paper) account to practice with virtual funds. No real money is involved.</p>
+          <ol class="setup-modal-steps">
+            <li>Go to <a href="https://testnet.binancefuture.com" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a>.</li>
+            <li>Click "Log In with GitHub" or register a new account.</li>
+            <li>Open API Management from your account settings.</li>
+            <li>Create a new API key.</li>
+            <li>Copy your API Key and Secret Key.</li>
+            <li>Paste them in the fields above and click Save &amp; Connect.</li>
+            </ol>
+          <div class="setup-modal-callout info">
+            <span class="setup-modal-callout-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </span>
+            <div>
+              <strong>Paper trading tip</strong>
+              <p>Paper accounts use virtual funds only. Your demo API keys will not move your real Binance balance, so this is the safest way to learn the extension.</p>
+            </div>
+          </div>
+        </div>
+            </div>
+          </div>
+
+    <!-- Live Trading instructions -->
+    <div class="setup-modal hidden" id="liveInstructionsModal" role="dialog" aria-modal="true" aria-labelledby="liveInstructionsTitle">
+      <div class="setup-modal-backdrop" data-close-setup-modal></div>
+      <div class="setup-modal-content">
+        <div class="setup-modal-header">
+          <button class="setup-modal-close" type="button" data-close-setup-modal aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <h3 class="setup-modal-title" id="liveInstructionsTitle">Live Trading Setup</h3>
+        </div>
+        <div class="setup-modal-body">
+          <p class="setup-modal-lead">Generate Binance API keys for real trading. Follow every step; do not skip 2FA or permission scoping.</p>
+          <ol class="setup-modal-steps">
+            <li>Log in at <a href="https://www.binance.com" target="_blank" rel="noopener noreferrer">binance.com</a>.</li>
+            <li>Open Profile, then API Management.</li>
+            <li>Create a new API key with a descriptive label.</li>
+            <li>Complete 2FA verification when prompted.</li>
+            <li><strong>Required:</strong> enable the "Enable Futures" permission.</li>
+            <li>Optionally restrict the key to your IP address for stronger security.</li>
+            <li>Copy your API Key and Secret Key.</li>
+            <li>Accept the risk disclaimer on the Setup tab and paste your keys.</li>
+            </ol>
+          <div class="setup-modal-callout warning">
+            <span class="setup-modal-callout-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </span>
+            <div>
+              <strong>Security checklist</strong>
+              <ul>
+                <li>Never share your API keys with anyone.</li>
+                <li>Enable IP restriction whenever possible.</li>
+                <li>Only enable the permissions Profie actually needs.</li>
+                <li>Rotate your API keys on a regular schedule.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+            </div>
+          </div>
+
+    <!-- Parameters / definitions -->
+    <div class="setup-modal hidden" id="paramsInstructionsModal" role="dialog" aria-modal="true" aria-labelledby="paramsInstructionsTitle">
+      <div class="setup-modal-backdrop" data-close-setup-modal></div>
+      <div class="setup-modal-content wide">
+        <div class="setup-modal-header">
+          <button class="setup-modal-close" type="button" data-close-setup-modal aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+          <h3 class="setup-modal-title" id="paramsInstructionsTitle">Profile definitions &amp; leverage rules</h3>
+        </div>
+        <div class="setup-modal-body">
+          <!-- Important leverage constraints
+               Restructured for balance: a single title row with a divider
+               below, three definition-list rows for the rules, and one
+               framed math panel (not three stacked code chips). -->
+          <section class="leverage-constraints">
+            <header class="leverage-constraints-header">
+              <span class="leverage-constraints-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              </span>
+              <h4 class="leverage-constraints-title">Important leverage constraints</h4>
+            </header>
+
+            <dl class="leverage-rules">
+              <div class="leverage-rule">
+                <dt>Stop Loss</dt>
+                <dd>Your stop loss % is divided by leverage to produce the actual price movement. Example: a 4% stop loss at 10× leverage equals 0.4% price movement from entry. At a $75,000 entry that is $74,700 on a LONG or $75,300 on a SHORT.</dd>
+              </div>
+              <div class="leverage-rule">
+                <dt>Callback Rate</dt>
+                <dd>Price based, not affected by leverage. Example: a 2% callback means price must move 2% from the peak before triggering.</dd>
+              </div>
+              <div class="leverage-rule">
+                <dt>Fee Impact</dt>
+                <dd>Fee % is multiplied by leverage. Example: 0.1% base fee at 10× leverage equals a 1% effective fee on the account.</dd>
+              </div>
+            </dl>
+
+            <div class="leverage-math">
+              <div class="leverage-math-label">Initial stop loss math</div>
+              <div class="leverage-math-formula">
+                <span class="leverage-math-side">LONG</span>
+                <code>Entry × [1 − (SL% ÷ Leverage)]</code>
+            </div>
+              <div class="leverage-math-formula">
+                <span class="leverage-math-side">SHORT</span>
+                <code>Entry × [1 + (SL% ÷ Leverage)]</code>
+              </div>
+            </div>
+          </section>
+
+          <div class="param-definition"><h5>Margin Mode</h5>
+              <p>Margin Mode lets you choose how your borrowed funds and risk are managed when trading with leverage.</p>
+            <p><strong>Isolated Margin.</strong> Only the funds in that trade are at risk. Loss is limited to position margin.</p>
+            <p><strong>Cross Margin.</strong> All your available margin balance helps support the trade. Higher capital efficiency but higher risk.</p>
+            </div>
+
+          <div class="param-definition"><h5>Position Mode</h5>
+              <p>Position Mode decides how many positions you can hold on the same trading pair.</p>
+            <p><strong>One-Way Mode.</strong> You can only have one position (either buy or sell) per symbol.</p>
+            <p><strong>Hedge Mode.</strong> You can hold both a buy and a sell position at the same time on the same asset.</p>
+            </div>
+
+          <div class="param-definition"><h5>Market Type</h5>
+              <p>Market Type shows which market you are trading in.</p>
+            <p><strong>Spot Market.</strong> You buy Bitcoin and own it.</p>
+            <p><strong>Futures Market.</strong> You trade Bitcoin contracts without owning the actual Bitcoin.</p>
+            <p><strong>USD-M Futures.</strong> Futures contracts priced and settled in USDT or USDC.</p>
+            <p><strong>COIN-M Futures.</strong> Futures contracts priced in USD but settled in the cryptocurrency itself.</p>
+            </div>
+
+          <div class="param-definition"><h5>Order Type</h5>
+              <p>Order Type tells the exchange how you want your trade to be placed.</p>
+            <p><strong>Market Order.</strong> Buy or sell immediately at the current price.</p>
+            <p><strong>Limit Order.</strong> Buy or sell only at a price you choose.</p>
+            </div>
+
+          <div class="param-definition"><h5>Symbol</h5>
+              <p>Symbol is the trading pair you are buying or selling.</p>
+              <p>Example: BTCUSDT means you are trading Bitcoin (BTC) against Tether (USDT).</p>
+            </div>
+
+          <div class="param-definition"><h5>Notional (USDT)</h5>
+              <p>Notional is the total value of your position, shown in USDT.</p>
+            <p>Example: if you open a trade worth $1,000 USDT, the notional value of that position is 1,000 USDT, even if you used leverage.</p>
+            </div>
+
+          <div class="param-definition"><h5>Leverage</h5>
+              <p>Leverage lets you trade with more money than you actually have by borrowing funds.</p>
+            <p>Example: 10× leverage lets you open a notional position of $1,000 while risking only a margin of $100.00.</p>
+            <p><strong>Binance Limits.</strong> 1× to 125× depending on symbol and position size.</p>
+            </div>
+
+          <div class="param-definition"><h5>Slippage %</h5>
+              <p>Slippage % shows how much the final trade price can differ from the price you expected.</p>
+            <p>Example: if you allow 1% slippage and expect to buy at $100, the order can execute anywhere up to $101.</p>
+            </div>
+
+          <div class="param-definition"><h5>Liquidation</h5>
+            <p>Liquidation happens when your losses are too large and the exchange automatically closes your position to prevent further loss.</p>
+            <p>Example: if your trade moves strongly against you, Binance will liquidate the position and close it for you.</p>
+            <p><strong>Formula.</strong> 100% ÷ Leverage = Liquidation %.</p>
+            </div>
+
+          <div class="param-definition"><h5>Reduce Only</h5>
+              <p>Reduce Only ensures an order can only decrease or close an existing position, not open a new one.</p>
+            <p>Example: if you already have a buy position and place a Reduce Only sell order, it will only reduce or close that position and will not open a new sell trade.</p>
+            </div>
+
+          <div class="param-definition"><h5>Stop Loss Configuration</h5>
+              <p>Stop Loss Configuration lets you set rules for when a position should automatically close to limit losses. This includes an Initial Stop and/or Level 1, Level 2, and Level 3.</p>
+            <p><strong>Good Till Cancel (GTC).</strong> Order remains active until manually cancelled or filled.</p>
+            <p><strong>Reduce Only.</strong> Stop loss will only reduce your position, never increase it.</p>
+            <p><strong>Close on Trigger.</strong> Immediately close the entire position at market price when triggered.</p>
+            <p>Example: if you buy at $100 and set an Initial Stop Loss at 5%, the trade will automatically close out at $95.00.</p>
+            </div>
+
+          <div class="param-definition"><h5>Market Stop Loss</h5>
+              <p>A Market Stop Loss automatically closes your trade at the best available price when your stop level is hit.</p>
+            <p>Example: you buy at $100 and set a Market Stop Loss at $95. When the price reaches $95, the trade closes immediately to limit your loss.</p>
+            </div>
+
+          <div class="param-definition"><h5>Trailing Stop Loss</h5>
+              <p>Trailing Stop Loss is a dynamic moving stop loss that follows the price when it goes in your favor.</p>
+            </div>
+
+          <div class="param-definition"><h5>Trigger (ROI%)</h5>
+            <p>Trigger percentage based on ROI%. Divide by leverage for a price based trigger.</p>
+            <p><strong>Example.</strong> If you set trigger at +5% ROI, the trailing stop will only activate after your position reaches 5% profit.</p>
+            <p><strong>Immediate Activation.</strong> Set to 0 or 0.0 to start the trailing stop immediately when the trade opens (no profit trigger required).</p>
+            </div>
+
+          <div class="param-definition"><h5>Callback Rate %</h5>
+              <p>Callback Rate % sets how far the price can move against you before a trailing stop triggers.</p>
+            <p>Example: if the price rises to $100 and you set a 2% callback rate, the trade will close if price drops 2% from its highest point (to $98).</p>
+            <p><strong>Binance Requirement.</strong> Must be in 0.1% increments (0.1%, 0.2%, 0.3%, and so on; not 0.15%).</p>
+            <p><strong>Range.</strong> 0.1% to 5.0%.</p>
+            </div>
+
+          <div class="param-definition"><h5>Breakeven Protection</h5>
+            <p>Breakeven Protection automatically moves your stop loss to your entry price once you reach a certain profit ROI%.</p>
+            <p>Example: if you enter at $100 and price rises enough to activate breakeven, your stop loss moves to $100, so you only risk the fees on the trade.</p>
+            </div>
+
+          <div class="param-definition"><h5>Fee Protection</h5>
+            <p>Fee Protection helps ensure your trade does not close at a loss after fees, even if the price barely moves.</p>
+            <p>Example: if your entry is $100 and fees would cost $0.10, Fee Protection makes sure the trade closes above $100.10 so fees are covered. Fees are assumed to be 0.1% for taker fees for the entire trade.</p>
+            </div>
+
+          <div class="param-definition"><h5>Take Profit</h5>
+              <p>Take Profit automatically closes your trade when a target profit price is reached.</p>
+            <p>Example: if you buy at $100 and set a take profit at $110, the position will close automatically when price hits $110.</p>
+            </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Feedback Modal -->
+    <div class="feedback-modal hidden" id="feedbackModal">
+      <div class="feedback-modal-content">
+        <div class="feedback-modal-header">
+          <h3>Help and Feedback</h3>
+          <button class="modal-close-btn" id="closeFeedbackModal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="feedback-modal-body">
+          <div class="feedback-contact">
+            <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+            <span id="extSupportEmail">support@profie.ai</span>
+            <button class="btn-copy-email" id="copyExtEmail" title="Copy email" aria-label="Copy email">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </div>
+          <div class="form-group">
+            <label>Category</label>
+            <select class="input-field" id="extFbType">
+              <option value="support">Support Request</option>
+              <option value="bug">Bug Report</option>
+              <option value="feature">Feature Request</option>
+              <option value="feedback">General Feedback</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Subject</label>
+            <input type="text" class="input-field" id="extFbSubject" placeholder="Brief summary..." maxlength="200"/>
+          </div>
+          <div class="form-group">
+            <label>Message</label>
+            <textarea class="input-field" id="extFbMessage" rows="3" placeholder="Describe your issue or feedback..."></textarea>
+          </div>
+          <div class="feedback-alert hidden" id="extFbAlert"></div>
+          <button class="btn btn-primary" id="extFbSubmitBtn">Submit</button>
+          <a href="#" class="feedback-dashboard-link" id="viewTicketsLink">View your tickets on the dashboard</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div class="notification-modal hidden" id="notificationModal">
+    <div class="notification-modal-content">
+      <div class="notification-modal-header">
+        <h3>
+          <span class="modal-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+          Notifications
+        </h3>
+        <div class="notification-header-actions">
+          <button class="btn btn-ghost btn-sm" id="markAllReadBtn" title="Mark all as read">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            All
+          </button>
+          <button class="btn btn-ghost btn-sm" id="clearAllNotificationsBtn" title="Clear all" aria-label="Clear all">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+          </button>
+          <button class="notification-close-btn" id="closeNotificationModal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="notification-list" id="notificationList">
+        <!-- Populated by JS -->
+        <div class="notification-empty">
+          <p>No notifications yet</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logs Modal (Activity History) -->
+  <div class="logs-modal hidden" id="logsModal">
+    <div class="logs-modal-content">
+      <div class="logs-modal-header">
+        <h3>
+          <span class="modal-title-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg></span>
+          Activity Logs
+        </h3>
+        <div class="logs-header-actions">
+          <button class="btn btn-ghost btn-sm" id="clearAllLogsBtn" title="Clear all logs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+            Clear
+          </button>
+          <button class="logs-close-btn" id="closeLogsModal" aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="logs-list" id="logsList">
+        <!-- Populated by JS -->
+        <div class="logs-empty">
+          <p>No activity logs yet</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app-config.js"></script>
+  <script src="js/crypto.js"></script>
+  <script src="js/firebase-auth.js"></script>
+  <script src="js/api-client.js"></script>
+  <script src="js/binance-api.js"></script>
+  <script src="js/websocket.js"></script>
+  <script src="js/validation.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/payment.js"></script>
+  <script src="js/position-monitor.js"></script>
+  <script src="js/popup.js"></script>
+</body>
+</html>
