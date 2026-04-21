@@ -87,8 +87,8 @@
    *
    * Structure: native <details>/<summary> for keyboard (Enter/Space), visible focus, and SR disclosure.
    *
-   * Setup tab landing: (a) No profiles — open acc-profiles + acc-api-profile and scroll to stack. (b) Has profiles — open Trading profiles
-   *   so the list is visible (not a blank column). (c) pendingSetupAccordionOpen — deep-link: profiles + API form + scroll to Setup stack.
+   * Setup tab landing: (a) No profiles — only acc-api-profile (single open), scroll Setup + summon; Pro/Premium → Live intent, Free → Paper (applyEmptySetupModePreference).
+   *   (b) Has profiles — open acc-profiles + acc-api-profile together. (c) pending + empty — same as (a); pending + profiles — same as (b).
    * Tab switch to Trade closes all Setup accordions and dismisses the post-save “next steps” banner.
    *
    * Plan consistency: acc-copy uses data-feature-gate="copyTrading" + applyFeatureGates; caps/copy elsewhere use planRules / planFeature.
@@ -96,7 +96,7 @@
    * Error placement: inline #setupProfileError (role=alert) in API accordion; syncAccountsAccordionUx opens acc-api-profile when visible.
    *
    * QA matrix (manual): for each plan, verify — (1) same accordion list/order, (2) copy section locked + badge for Free/Pro, unlocked Premium,
-   * (3) goToProfilesAndSetup(true) opens acc-profiles + acc-api-profile and scrolls #settingsTab; with profiles and no pending flag, Trading profiles opens (Setup stack closed until expanded),
+   * (3) No profiles: openDetailsByIds(acc-api-profile) only. With profiles: acc-profiles + acc-api-profile. summonAccordionAttention via openDetailsByIds,
    * (4) promptUpgrade opens acc-plans + scrolls #subscriptionSection,
    * (5) live disclaimer visible ⇒ acc-disclaimer-live opens, (6) Tab reaches each summary then panel content.
    *
@@ -109,7 +109,8 @@
   };
 
   function openDetailsByIds(ids) {
-    const list = (ids || [])
+    const idList = [...(ids || [])];
+    const list = idList
       .map((id) => document.getElementById(id))
       .filter((el) => el && el.tagName === 'DETAILS');
     if (!list.length) return;
@@ -124,6 +125,87 @@
         try {
           delete root.dataset.btepAccordionBatch;
         } catch (_) {}
+        queueMicrotask(() => {
+          try {
+            summonAccordionAttention(idList);
+          } catch (_) {}
+        });
+      });
+    }
+  }
+
+  function removeAccordionSummonListener(details) {
+    if (!details) return;
+    if (typeof details._btepSummonPointerDown === 'function') {
+      details.removeEventListener('pointerdown', details._btepSummonPointerDown, true);
+      details._btepSummonPointerDown = null;
+    }
+  }
+
+  /** Open like a user click on the summary control (not only the open property). */
+  function ensureDetailsOpenedViaSummary(details) {
+    if (!details || details.tagName !== 'DETAILS') return;
+    if (details.open) return;
+    const summary = details.querySelector(':scope > summary');
+    if (summary) {
+      try {
+        summary.click();
+      } catch (_) {
+        details.open = true;
+      }
+    } else {
+      details.open = true;
+    }
+  }
+
+  /**
+   * After programmatic open: ensure disclosure is really active, pulse outline, scroll primary into view,
+   * move focus into the primary panel (same outcome as open + click-through for tab/keyboard).
+   */
+  function summonAccordionAttention(ids) {
+    const raw = Array.isArray(ids) ? ids.filter((x) => typeof x === 'string' && String(x).trim()) : [];
+    try {
+      document.querySelectorAll('#accountsTab details.setup-accordion').forEach((el) => {
+        el.classList.remove('setup-accordion--summoned');
+        removeAccordionSummonListener(el);
+      });
+    } catch (_) {}
+    const list = raw
+      .map((id) => document.getElementById(id))
+      .filter((el) => el && el.tagName === 'DETAILS');
+    list.forEach((details) => {
+      if (!details.open) {
+        ensureDetailsOpenedViaSummary(details);
+      }
+      details.open = true;
+      const dismiss = () => {
+        details.classList.remove('setup-accordion--summoned');
+        removeAccordionSummonListener(details);
+      };
+      details._btepSummonPointerDown = dismiss;
+      details.addEventListener('pointerdown', dismiss, true);
+      details.classList.add('setup-accordion--summoned');
+    });
+    const primary =
+      list.find((el) => el.id === 'acc-api-profile') ||
+      list.find((el) => el.id === 'acc-profiles') ||
+      list[0];
+    if (primary) {
+      queueMicrotask(() => {
+        requestAnimationFrame(() => {
+          try {
+            primary.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } catch (_) {}
+          requestAnimationFrame(() => {
+            try {
+              const sm = primary.querySelector(':scope > summary');
+              if (sm && typeof sm.focus === 'function') {
+                sm.focus({ preventScroll: true });
+              }
+              focusFirstFocusableInAccordionPanel(primary);
+            } catch (_) {}
+          });
+        });
       });
     }
   }
@@ -132,6 +214,8 @@
   function closeAllAccountsSetupAccordions() {
     try {
       document.querySelectorAll('#accountsTab details.setup-accordion').forEach((d) => {
+        removeAccordionSummonListener(d);
+        d.classList.remove('setup-accordion--summoned');
         d.open = false;
       });
     } catch (_) {}
@@ -392,7 +476,8 @@
   }
 
   /**
-   * Lock Add Profile → Live when at cap; show inline hint; snap form to Paper if it was on Live.
+   * When every live slot is used (Pro: 1 live): keep Paper/Live toggles usable; lock API + Secret + test + save
+   * only while the add-profile form type is Live so users cannot attempt another live profile, but can switch to Paper for more paper profiles.
    */
   function syncSetupAddProfileLiveSlotsUi() {
     const setupLive = document.getElementById('setupProfileLiveBtn');
@@ -400,30 +485,64 @@
     const setupType = document.getElementById('setupProfileType');
     const hint = document.getElementById('setupLiveSlotsHint');
     const exhausted = isAddProfileLiveSlotExhausted();
+    const paidLive = planFeature('liveTrading');
+
     const wantsLive = setupType && setupType.value === 'live';
+    const lockLiveKeyFields = exhausted && paidLive && wantsLive;
 
     if (setupLive) {
-      setupLive.disabled = false;
-      setupLive.removeAttribute('aria-disabled');
-      setupLive.classList.toggle('toggle-option--plan-locked', !!exhausted);
-      setupLive.title = exhausted
-        ? (state.planId === 'pro'
-          ? 'Live slots are full on Pro. See the note under the switch or upgrade to Premium for more live profiles.'
-          : 'Live profile limit reached for your plan. See the note under the switch.')
-        : '';
+      setupLive.disabled = !paidLive;
+      if (!paidLive) setupLive.setAttribute('aria-disabled', 'true');
+      else setupLive.removeAttribute('aria-disabled');
+      setupLive.classList.toggle('toggle-option--plan-locked', !paidLive);
+      setupLive.title = !paidLive
+        ? 'Live profiles require an active subscription.'
+        : (exhausted
+          ? (state.planId === 'pro'
+            ? 'Pro: one live profile — remove it in Trading profiles to add different live keys, or choose Paper to add testnet profiles.'
+            : 'All live slots in use — remove a live profile to add another, or choose Paper for testnet.')
+          : '');
     }
 
     if (hint) {
-      if (exhausted && planFeature('liveTrading') && wantsLive) {
+      if (exhausted && paidLive) {
         hint.classList.remove('hidden');
         hint.textContent = getLiveSlotCapHintPlain();
-        hint.classList.add('setup-live-slots-hint--pulse');
-        setTimeout(() => hint.classList.remove('setup-live-slots-hint--pulse'), 900);
       } else {
         hint.classList.add('hidden');
         hint.textContent = '';
       }
     }
+
+    const apiKey = document.getElementById('setupProfileApiKey');
+    const secretKey = document.getElementById('setupProfileSecretKey');
+    const testBtn = document.getElementById('setupTestConnectionBtn');
+    const saveBtn = document.getElementById('setupSaveProfileBtn');
+    const capTitle = getLiveSlotCapHintPlain();
+
+    [apiKey, secretKey].forEach((el) => {
+      if (!el) return;
+      el.disabled = !!lockLiveKeyFields;
+      el.classList.toggle('input-field--live-cap-locked', !!lockLiveKeyFields);
+      el.title = lockLiveKeyFields ? capTitle : '';
+    });
+    [apiKey, secretKey].forEach((el) => {
+      if (!el) return;
+      const wrap = el.closest('.input-with-toggle');
+      wrap?.querySelectorAll('.toggle-visibility').forEach((btn) => {
+        btn.disabled = !!lockLiveKeyFields;
+        if (lockLiveKeyFields) btn.setAttribute('aria-disabled', 'true');
+        else btn.removeAttribute('aria-disabled');
+      });
+    });
+    if (testBtn) {
+      testBtn.disabled = !!lockLiveKeyFields;
+      testBtn.title = lockLiveKeyFields ? capTitle : '';
+    }
+
+    try {
+      if (typeof updateSaveButtonState === 'function') updateSaveButtonState();
+    } catch (_) {}
   }
 
   /**
@@ -3422,9 +3541,19 @@
   function updateSaveButtonState() {
     const btn = document.getElementById('setupSaveProfileBtn');
     const hint = document.getElementById('setupSaveHint');
+    const typeEl = document.getElementById('setupProfileType');
+    const typeNow = typeEl?.value || 'testnet';
+    const liveCapLock =
+      typeNow === 'live' &&
+      planFeature('liveTrading') &&
+      isAddProfileLiveSlotExhausted();
     if (btn) {
-      btn.disabled = !extensionConnectionTestPassed;
-      btn.title = extensionConnectionTestPassed ? '' : 'Test connection first';
+      btn.disabled = liveCapLock || !extensionConnectionTestPassed;
+      if (liveCapLock) {
+        btn.title = getLiveSlotCapHintPlain();
+      } else {
+        btn.title = extensionConnectionTestPassed ? '' : 'Test connection first';
+      }
     }
     if (hint) {
       // Render an SVG warning icon + text instead of the legacy unicode glyph
@@ -3466,6 +3595,11 @@
     
     if (!apiKey || !secretKey) {
       markTestErr('Enter API Key and Secret Key to test');
+      return;
+    }
+
+    if (type === 'live' && planFeature('liveTrading') && isAddProfileLiveSlotExhausted()) {
+      markTestErr(getLiveSlotCapHintPlain());
       return;
     }
 
@@ -4325,11 +4459,18 @@
       goToProfilesAndSetup(true);
       setTimeout(async () => {
         await syncSetupFormToTradingIntent('live');
+        state.accountType = 'live';
         const s = await StorageModule.getSettings();
-        openDetailsByIds(['acc-api-profile', 'acc-live-risk-accept']);
+        openDetailsByIds(
+          s?.disclaimerAccepted
+            ? ['acc-api-profile']
+            : ['acc-api-profile', 'acc-live-risk-accept']
+        );
         if (s?.disclaimerAccepted) {
           scrollSetupToAddProfileForm();
         }
+        updateTradingModeSwitcher();
+        syncHeaderTradeEnvironmentDot();
         document.getElementById('setupProfileName')?.focus();
       }, 100);
       return;
@@ -4342,8 +4483,11 @@
         await refreshAccountsLiveDisclaimerSection();
         goToProfilesAndSetup(true);
         await syncSetupFormToTradingIntent('live');
+        state.accountType = 'live';
         setTimeout(() => {
           openDetailsByIds(['acc-api-profile', 'acc-live-risk-accept']);
+          updateTradingModeSwitcher();
+          syncHeaderTradeEnvironmentDot();
         }, 140);
         return;
       }
@@ -4356,8 +4500,22 @@
 
     await syncSetupFormToTradingIntent(targetType);
     goToProfilesAndSetup(true);
-    scrollSetupToAddProfileForm();
-    setTimeout(() => document.getElementById('setupProfileName')?.focus(), 150);
+    setTimeout(() => {
+      try {
+        openDetailsByIds(['acc-profiles', 'acc-api-profile']);
+        document.getElementById('acc-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (_) {}
+      const cap = isAddProfileLiveSlotExhausted();
+      if (cap && planFeature('liveTrading')) {
+        showToast(getLiveSlotCapHintPlain(), 'warning', { durationMs: 8200, action: ACTIVITY_ACTION.ACCOUNTS_PROFILE_FORM });
+      } else {
+        showToast(
+          'Live is active for your saved account. To add another profile, expand API keys & profiles below (within your plan limits).',
+          'info',
+          { durationMs: 7200 }
+        );
+      }
+    }, 140);
 
     updateAccountIndicator();
     updateTradingModeSwitcher();
@@ -4521,15 +4679,21 @@
     const selected = state.profiles.filter(p => state.activeProfileIds.includes(p.id) && p.enabled !== false);
     const isLive = selected.some(p => p.type === 'live');
 
-    // Update pill buttons
-    paperBtn.classList.toggle('active', !isLive && !allOff && !noProfiles);
-    liveBtn.classList.toggle('active', isLive && !allOff);
+    // Update pill buttons (no profiles: intent from state.accountType + plan; else from selection)
+    if (!noProfiles) {
+      paperBtn.classList.toggle('active', !isLive && !allOff);
+      liveBtn.classList.toggle('active', isLive && !allOff);
+    }
 
     // Update current mode display bar
     if (modeDisplay && modeLabel) {
       modeDisplay.classList.remove('paper-mode', 'live-mode', 'no-mode');
       
       if (noProfiles) {
+        const canLive = planFeature('liveTrading');
+        const wantLive = state.accountType === 'live' && canLive;
+        paperBtn.classList.toggle('active', !wantLive);
+        liveBtn.classList.toggle('active', wantLive);
         modeLabel.textContent = 'NO ACCOUNTS';
         modeDisplay.classList.add('no-mode');
       } else if (allOff) {
@@ -5197,6 +5361,22 @@
   const MAIN_TABS = new Set(['trade', 'accounts']);
 
   /**
+   * No profiles yet: Pro/Premium → Live add-profile intent; Free → Paper. Keeps pills + form aligned.
+   */
+  async function applyEmptySetupModePreference() {
+    try {
+      const preferLive = planFeature('liveTrading');
+      const t = preferLive ? 'live' : 'testnet';
+      state.accountType = t;
+      await syncSetupFormToTradingIntent(t);
+      updateTradingModeSwitcher();
+      syncHeaderTradeEnvironmentDot();
+    } catch (e) {
+      console.warn('[BTEP] applyEmptySetupModePreference:', e?.message || e);
+    }
+  }
+
+  /**
    * Profiles tab now includes Setup (merged). Optionally scroll to the setup stack.
    */
   function goToProfilesAndSetup(scrollToSetup) {
@@ -5276,31 +5456,25 @@
           if (state.pendingSetupAccordionOpen) {
             state.pendingSetupAccordionOpen = false;
             closeAllAccountsSetupAccordions();
-            openDetailsByIds(['acc-profiles', ...ACCOUNTS_SETUP_UX.setupScrollOpens]);
-            document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            requestAnimationFrame(() => {
-              try {
-                maybeFocusAccountsAccordionIfKeyboardTab('acc-api-profile');
-              } catch (_) {}
-            });
+            const empty = !Array.isArray(state.profiles) || state.profiles.length === 0;
+            if (empty) {
+              openDetailsByIds([...ACCOUNTS_SETUP_UX.setupScrollOpens]);
+              document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              void applyEmptySetupModePreference();
+            } else {
+              openDetailsByIds(['acc-profiles', ...ACCOUNTS_SETUP_UX.setupScrollOpens]);
+              document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
           } else if (Array.isArray(state.profiles) && state.profiles.length === 0) {
             closeAllAccountsSetupAccordions();
-            openDetailsByIds(['acc-profiles', 'acc-api-profile']);
+            openDetailsByIds([...ACCOUNTS_SETUP_UX.setupScrollOpens]);
             document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            requestAnimationFrame(() => {
-              try {
-                maybeFocusAccountsAccordionIfKeyboardTab('acc-api-profile');
-              } catch (_) {}
-            });
+            void applyEmptySetupModePreference();
           } else {
+            /* Setup tab with existing profiles: Trading profiles + API keys (unchanged) */
             closeAllAccountsSetupAccordions();
-            openDetailsByIds(['acc-profiles']);
-            requestAnimationFrame(() => {
-              try {
-                document.getElementById('acc-profiles')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                maybeFocusAccountsAccordionIfKeyboardTab('acc-profiles');
-              } catch (_) {}
-            });
+            openDetailsByIds(['acc-profiles', ...ACCOUNTS_SETUP_UX.setupScrollOpens]);
+            document.getElementById('settingsTab')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         } catch (_) {}
       });
@@ -7755,18 +7929,6 @@
     const setupLive = document.getElementById('setupProfileLiveBtn');
     const setupType = document.getElementById('setupProfileType');
 
-    if (t === 'live' && isAddProfileLiveSlotExhausted()) {
-      if (setupTestnet) setupTestnet.classList.remove('active');
-      if (setupLive) setupLive.classList.add('active');
-      if (setupType) setupType.value = 'live';
-      void syncSetupAddProfileLiveSlotsUi();
-      await syncSetupLiveRiskAccordionsForType('live');
-      requestAnimationFrame(() => {
-        document.getElementById('setupLiveSlotsHint')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
-      return;
-    }
-
     if (setupTestnet) setupTestnet.classList.toggle('active', t === 'testnet');
     if (setupLive) setupLive.classList.toggle('active', t === 'live');
     if (setupType) setupType.value = t;
@@ -7782,6 +7944,7 @@
     }
 
     await syncSetupLiveRiskAccordionsForType('live');
+    void syncSetupAddProfileLiveSlotsUi();
   }
 
   /**
@@ -7797,6 +7960,7 @@
     if (setupTestnet) setupTestnet.classList.toggle('active', t === 'testnet');
     if (setupLive) setupLive.classList.toggle('active', t === 'live');
     if (setupType) setupType.value = t;
+    void syncSetupAddProfileLiveSlotsUi();
   }
 
   function scrollSetupToAddProfileForm() {

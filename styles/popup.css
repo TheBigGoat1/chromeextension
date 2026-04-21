@@ -55,7 +55,6 @@
   --setup-inner-bg: var(--bg-secondary);
   --setup-inner-border: 1px solid var(--border-color);
   --setup-inner-pad: 12px 12px 14px;
-  --setup-panel-max-h: min(58vh, 440px);
   --setup-summary-pad: 12px 14px;
 }
 
@@ -886,6 +885,51 @@ body.light-mode .slide-lock-btn:hover {
   border: var(--setup-accordion-border-open);
   box-shadow: var(--setup-accordion-shadow-open);
 }
+
+/* Opened via openDetailsByIds: glow + scroll target until user clicks inside */
+#accountsTab details.setup-accordion.setup-accordion--summoned {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid rgba(250, 204, 21, 0.82);
+  outline-offset: 1px;
+  scroll-margin-top: 22px;
+  scroll-margin-bottom: 36px;
+  animation: btepAccordionSummonGlow 1.75s ease-in-out infinite;
+}
+#accountsTab details.setup-accordion.setup-accordion--summoned[open] {
+  outline-color: rgba(253, 224, 71, 0.95);
+}
+@keyframes btepAccordionSummonGlow {
+  0%,
+  100% {
+    box-shadow: var(--setup-accordion-shadow-open), 0 0 0 0 rgba(250, 204, 21, 0);
+  }
+  50% {
+    box-shadow: var(--setup-accordion-shadow-open), 0 0 22px 5px rgba(250, 204, 21, 0.4);
+  }
+}
+#accountsTab details.setup-accordion.setup-accordion--summoned:not([open]) {
+  animation: btepAccordionSummonGlowClosed 1.75s ease-in-out infinite;
+}
+@keyframes btepAccordionSummonGlowClosed {
+  0%,
+  100% {
+    box-shadow: var(--setup-accordion-shadow), 0 0 0 0 rgba(250, 204, 21, 0);
+  }
+  50% {
+    box-shadow: var(--setup-accordion-shadow), 0 0 18px 4px rgba(250, 204, 21, 0.34);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #accountsTab details.setup-accordion.setup-accordion--summoned {
+    animation: none;
+    box-shadow: var(--setup-accordion-shadow-open);
+  }
+  #accountsTab details.setup-accordion.setup-accordion--summoned:not([open]) {
+    box-shadow: var(--setup-accordion-shadow);
+  }
+}
+
 #accountsTab details.setup-accordion > .setup-accordion__summary {
   min-height: 52px;
   justify-content: center;
@@ -921,16 +965,20 @@ body.light-mode .slide-lock-btn:hover {
   padding: 0 12px 14px;
   border-top: 1px solid var(--border-color);
 }
+/* Open panels grow with content; the tab scrolls on .accounts-panel — avoids nested scroll in API & profiles */
 #accountsTab details.setup-accordion[open] > .setup-accordion__panel {
   background: var(--bg-primary);
-  max-height: var(--setup-panel-max-h);
+  max-height: none;
+  overflow: visible;
+}
+/* Only the profiles list scrolls when there are many rows */
+#accountsTab #acc-profiles .profiles-list {
+  max-height: min(48vh, 360px);
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-}
-/* Trading profiles list can be tall — give this row a bit more vertical room than generic accordions */
-#accountsTab #acc-profiles[open] > .setup-accordion__panel {
-  max-height: min(72vh, 520px);
+  padding-right: 2px;
+  box-sizing: border-box;
 }
 
 /* Inner content cards: same frame inside every open accordion (profiles, API, copy, disclaimer, help, …) */
@@ -2284,7 +2332,15 @@ body.light-mode .setup-live-slots-hint {
 }
 #setupProfileLiveBtn.toggle-option--plan-locked {
   opacity: 0.88;
-  cursor: pointer;
+}
+#setupProfileLiveBtn:disabled,
+#setupProfileLiveBtn[disabled] {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.input-field.input-field--live-cap-locked:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* Setup tab — sign out pinned below all accordions (full-width, red hover) */
@@ -3512,6 +3568,114 @@ body.setup-modal-open { overflow: hidden; }
   font-size: 12px;
   line-height: 1.5;
   margin-bottom: 14px;
+}
+
+/* Compact (i) row + expandable full policy — Add Profile + Update Keys modal */
+.profiles-key-info {
+  margin: 0 0 12px;
+  border-radius: var(--radius-md, 8px);
+}
+.profiles-key-info__summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  cursor: pointer;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  outline: none;
+}
+.profiles-key-info__summary::-webkit-details-marker {
+  display: none;
+}
+.profiles-key-info__summary:hover {
+  border-color: rgba(92, 134, 163, 0.45);
+  background: var(--bg-tertiary);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+}
+.profiles-key-info__summary:focus-visible {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.55);
+  border-color: rgba(251, 191, 36, 0.65);
+}
+.profiles-key-info[open] > .profiles-key-info__summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+.profiles-key-info__hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.profiles-key-info__icon-wrap {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(30, 136, 229, 0.14);
+  border: 1px solid rgba(30, 136, 229, 0.38);
+  color: var(--accent-blue);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.profiles-key-info[open] .profiles-key-info__icon-wrap {
+  background: rgba(30, 136, 229, 0.22);
+}
+.profiles-key-info__icon {
+  width: 15px;
+  height: 15px;
+}
+.profiles-key-info__panel.profiles-key-policy {
+  margin: 0 0 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border-color);
+  border-top: none;
+  border-radius: 0 0 var(--radius-md, 8px) var(--radius-md, 8px);
+  background: var(--bg-primary);
+}
+
+/* Typography for policy body (standalone or inside .profiles-key-info) */
+.profiles-key-policy {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  box-sizing: border-box;
+}
+.profiles-key-policy strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.profiles-key-policy a {
+  color: var(--accent-blue);
+  text-decoration: none;
+  font-weight: 600;
+}
+.profiles-key-policy a:hover {
+  text-decoration: underline;
+}
+body.light-mode .profiles-key-info__summary {
+  background: rgba(15, 23, 42, 0.04);
+}
+body.light-mode .profiles-key-info__panel.profiles-key-policy {
+  background: #fff;
+}
+body.light-mode .profiles-key-policy {
+  background: rgba(15, 23, 42, 0.04);
 }
 
 .setup-modal-steps {

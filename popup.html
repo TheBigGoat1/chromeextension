@@ -694,11 +694,11 @@
                 <span class="setup-accordion__chev" aria-hidden="true"></span>
               </span>
             </span>
-            <span class="setup-accordion__lead" id="acc-profiles-lead">Saved on this device. Main account, enable who trades, refresh from server. Paper and Live slot counts match your plan.</span>
+            <span class="setup-accordion__lead" id="acc-profiles-lead">One Binance identity per profile. Set main, enable who trades, refresh. Slot limits follow your plan.</span>
           </summary>
           <div class="setup-accordion__panel">
         <div class="section setup-section" id="multiAccountSection">
-          <p class="section-info" id="accountSelectionInfo">One main account drives trades and balances. Each row has a switch so only the profiles you want can trade.</p>
+          <p class="section-info" id="accountSelectionInfo">Each row is one Binance account. Turn profiles on to trade; keys and Paper/Live type are set under <strong>API keys &amp; profiles</strong> below.</p>
           <div class="profiles-slot-row">
             <p class="profiles-slot-strip" id="setupProfileCount" aria-live="polite"></p>
             <div id="profilesLiveCapCallout" class="profiles-live-cap-callout hidden" role="region" aria-live="polite">
@@ -851,7 +851,7 @@
               <span class="setup-accordion__title">API keys &amp; profiles</span>
               <span class="setup-accordion__chev" aria-hidden="true"></span>
             </span>
-            <span class="setup-accordion__lead">Paper/live toggle, keys, test connection, saved on this device.</span>
+            <span class="setup-accordion__lead">Paper or live, test connection, save on this device — open for key rules and the add-profile form.</span>
           </summary>
           <div class="setup-accordion__panel">
         <!-- Account Connection Section -->
@@ -884,6 +884,18 @@
               </span>
               Add New Profile
             </h4>
+            <details class="profiles-key-info" id="setupProfilesKeyInfo">
+              <summary class="profiles-key-info__summary" aria-label="Full API key and profile rules — expand or collapse">
+                <span class="profiles-key-info__hint">One Binance identity per profile · Paper: official testnets only.</span>
+                <span class="profiles-key-info__icon-wrap" aria-hidden="true" title="Key rules">
+                  <svg class="profiles-key-info__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                </span>
+              </summary>
+              <div class="profiles-key-info__panel profiles-key-policy" role="region">
+                Only add keys for accounts you own or are allowed to trade. Each profile must be a different Binance identity.
+                <strong>Paper:</strong> use keys from <a href="https://testnet.binancefuture.com/" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> (futures) or <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> (spot), not demo.binance.com or live Binance keys.
+              </div>
+            </details>
             <div class="form-group">
               <label>Profile Name</label>
               <input type="text" id="setupProfileName" class="input-field" placeholder="e.g., Main Account, Scalping Bot" maxlength="30">
@@ -901,8 +913,6 @@
                 <p id="setupLiveSlotsHint" class="setup-live-slots-hint hidden" role="status" aria-live="polite"></p>
               </div>
             </div>
-
-            <p class="form-hint" style="font-size:11px;color:var(--text-secondary);margin:0 0 10px;line-height:1.45">Only add keys for accounts you own or are allowed to trade. Each profile must be a different Binance identity. <strong>Paper:</strong> use keys from <a href="https://testnet.binancefuture.com/" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> (futures) or <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> (spot), not demo.binance.com or live binance.com keys.</p>
 
             <div class="form-group">
               <label>API Key</label>
@@ -1172,7 +1182,7 @@
               </span>
               <span class="instruction-launcher-body">
                 <span class="instruction-launcher-title">Paper Trading</span>
-                <span class="instruction-launcher-desc">Connect a free Binance testnet account for practice trading with virtual funds.</span>
+                <span class="instruction-launcher-desc">Official Binance testnets only (virtual funds). Not demo.binance.com keys.</span>
               </span>
               <span class="instruction-launcher-chev" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
@@ -1306,8 +1316,19 @@
             </div>
           </div>
 
-          <p class="setup-modal-lead">Paste the new API Key and Secret Key, test the connection, then save. Your existing trade history and settings remain unchanged.</p>
-          <p class="form-hint" style="font-size:11px;color:var(--text-secondary);margin:-6px 0 12px;line-height:1.45">Use keys only for accounts you own or are authorized to trade; duplicate Binance identities are blocked.</p>
+          <p class="setup-modal-lead">Paste the new API Key and Secret Key, test the connection, then save. Your trade history and settings stay unchanged.</p>
+          <details class="profiles-key-info" id="updateKeysKeyInfo">
+            <summary class="profiles-key-info__summary" aria-label="Full API key and profile rules — expand or collapse">
+              <span class="profiles-key-info__hint">One Binance identity per profile · Paper: official testnets only.</span>
+              <span class="profiles-key-info__icon-wrap" aria-hidden="true" title="Key rules">
+                <svg class="profiles-key-info__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              </span>
+            </summary>
+            <div class="profiles-key-info__panel profiles-key-policy" role="region">
+              Only add keys for accounts you own or are allowed to trade. Each profile must be a different Binance identity.
+              <strong>Paper:</strong> use keys from <a href="https://testnet.binancefuture.com/" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> (futures) or <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> (spot), not demo.binance.com or live Binance keys.
+            </div>
+          </details>
 
           <div class="form-group">
             <label for="updateKeysApiKey">New API Key</label>
@@ -1360,22 +1381,20 @@
           <h3 class="setup-modal-title" id="paperInstructionsTitle">Paper Trading Setup</h3>
         </div>
         <div class="setup-modal-body">
-          <p class="setup-modal-lead">Connect a free Binance demo (paper) account to practice with virtual funds. No real money is involved.</p>
+          <p class="setup-modal-lead">Use Binance <strong>official testnets</strong> for Paper keys — virtual funds, no real balance. Keys from <strong>demo.binance.com</strong> or a <strong>live</strong> Binance account will not work while Paper is selected in Profie.</p>
           <ol class="setup-modal-steps">
-            <li>Go to <a href="https://testnet.binancefuture.com" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a>.</li>
-            <li>Click "Log In with GitHub" or register a new account.</li>
-            <li>Open API Management from your account settings.</li>
-            <li>Create a new API key.</li>
-            <li>Copy your API Key and Secret Key.</li>
-            <li>Paste them in the fields above and click Save &amp; Connect.</li>
+            <li><strong>Futures testnet:</strong> <a href="https://testnet.binancefuture.com" target="_blank" rel="noopener noreferrer">testnet.binancefuture.com</a> — sign up or log in, then API Management → create key.</li>
+            <li><strong>Spot testnet:</strong> <a href="https://testnet.binance.vision" target="_blank" rel="noopener noreferrer">testnet.binance.vision</a> — same idea: account → API key.</li>
+            <li>Copy the API Key and Secret once; enable the permissions your strategy needs (e.g. Futures / Spot trading as required).</li>
+            <li>In Profie Setup, choose <strong>Paper</strong>, paste keys, <strong>Test connection</strong>, then <strong>Save profile</strong>.</li>
             </ol>
           <div class="setup-modal-callout info">
             <span class="setup-modal-callout-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </span>
             <div>
-              <strong>Paper trading tip</strong>
-              <p>Paper accounts use virtual funds only. Your demo API keys will not move your real Binance balance, so this is the safest way to learn the extension.</p>
+              <strong>One identity per profile</strong>
+              <p>Each Profie profile must map to a different Binance account. Only add keys you own or are explicitly allowed to trade.</p>
             </div>
           </div>
         </div>
